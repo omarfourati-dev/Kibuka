@@ -283,3 +283,37 @@ async def test_account_addresses_get_no_form_input_either() -> None:
     ctx = email.sent[0]["context"]
     assert ctx["matched"] is True
     assert "evil.example" not in repr(ctx)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "status",
+    [
+        BookSubscriptionStatus.PAST_DUE,
+        BookSubscriptionStatus.UNPAID,
+        BookSubscriptionStatus.PAUSED,
+    ],
+)
+async def test_subscription_with_open_payment_is_cancelled_too(
+    status: BookSubscriptionStatus,
+) -> None:
+    """Kein Lesezugriff, aber Stripe bucht weiter ab — der Vertrag besteht also."""
+    use_case, _, canceller, _ = _use_case(subs=FakeSubscriptions([_sub(status)]))
+
+    result = await use_case.execute(_request())
+
+    assert canceller.calls == ["sub_123"]
+    assert result.outcome == CancellationOutcome.SCHEDULED
+
+
+@pytest.mark.asyncio
+async def test_missed_renewal_event_does_not_block_the_cancellation() -> None:
+    """Laufzeitende lokal veraltet (Webhook verpasst), bei Stripe läuft das Abo."""
+    sub = _sub()
+    sub.current_period_end = datetime.now(UTC) - timedelta(days=1)
+    use_case, _, canceller, _ = _use_case(subs=FakeSubscriptions([sub]))
+
+    result = await use_case.execute(_request())
+
+    assert canceller.calls == ["sub_123"]
+    assert result.outcome == CancellationOutcome.SCHEDULED

@@ -107,3 +107,21 @@ class TestBookSubscriptionRepository:
     ) -> None:
         async with session_maker() as s:
             assert await SqlBookSubscriptionRepository(s).get_current_for_user("u1") is None
+
+    async def test_current_for_user_prefers_unpaid_over_newer_canceled(
+        self, session_maker: async_sessionmaker[AsyncSession]
+    ) -> None:
+        """Das offene Abo kostet weiter Geld — es muss kündbar und sichtbar sein."""
+        async with session_maker() as s:
+            repo = SqlBookSubscriptionRepository(s)
+            open_sub = _sub("s1", status=BookSubscriptionStatus.PAST_DUE, stripe_id="sub_open")
+            open_sub.created_at = datetime.now(UTC) - timedelta(days=60)
+            await repo.upsert_by_stripe_id(open_sub)
+            await repo.upsert_by_stripe_id(
+                _sub("s2", status=BookSubscriptionStatus.CANCELED, stripe_id="sub_old")
+            )
+            await s.commit()
+            current = await repo.get_current_for_user("u1")
+
+        assert current is not None
+        assert current.stripe_subscription_id == "sub_open"
