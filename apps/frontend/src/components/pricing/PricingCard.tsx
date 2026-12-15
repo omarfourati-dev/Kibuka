@@ -8,8 +8,9 @@ export interface PricingCardProps {
   features: string[];
   isHighlighted?: boolean;
   badge?: string;
-  ctaLabel: string;
-  onCta: () => void;
+  /** Fehlt, solange der Verkauf aus ist — dann ohne Kauf-Button. */
+  ctaLabel?: string;
+  onCta?: () => void;
 }
 
 export function PricingCard({
@@ -118,30 +119,32 @@ export function PricingCard({
         ))}
       </ul>
 
-      <button
-        type="button"
-        onClick={onCta}
-        className={cn(
-          "w-full h-14 rounded-2xl px-6 font-bold text-[17px] transition-colors duration-200",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--color-primary-text)]",
-          isHighlighted
-            ? "hover:bg-[var(--color-primary-dark)]"
-            : "border-2 hover:bg-[var(--color-primary-soft)]",
-        )}
-        style={
-          isHighlighted
-            ? {
-                backgroundColor: "var(--color-primary)",
-                color: "var(--color-on-primary)",
-              }
-            : {
-                borderColor: "var(--color-primary)",
-                color: "var(--color-primary-text)",
-              }
-        }
-      >
-        {ctaLabel}
-      </button>
+      {ctaLabel && onCta && (
+        <button
+          type="button"
+          onClick={onCta}
+          className={cn(
+            "w-full h-14 rounded-2xl px-6 font-bold text-[17px] transition-colors duration-200",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--color-primary-text)]",
+            isHighlighted
+              ? "hover:bg-[var(--color-primary-dark)]"
+              : "border-2 hover:bg-[var(--color-primary-soft)]",
+          )}
+          style={
+            isHighlighted
+              ? {
+                  backgroundColor: "var(--color-primary)",
+                  color: "var(--color-on-primary)",
+                }
+              : {
+                  borderColor: "var(--color-primary)",
+                  color: "var(--color-primary-text)",
+                }
+          }
+        >
+          {ctaLabel}
+        </button>
+      )}
     </div>
   );
 }

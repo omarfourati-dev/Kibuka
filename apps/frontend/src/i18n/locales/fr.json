@@ -147,7 +147,10 @@
     "redirecting": "Redirection vers Stripe…",
     "buy": "Acheter – {{price}}",
     "buyUnavailable": "L’achat n’est pas disponible pour le moment.",
-    "preview": "Extrait"
+    "preview": "Extrait",
+    "buyComingSoon": "Les achats à l’unité arrivent bientôt. Le livre du jour est gratuit.",
+    "vatIncluded": "Prix TTC",
+    "aiGenerated": "Créé avec l’IA"
   },
   "picker": {
     "label": "Choix de la langue"
@@ -183,7 +186,7 @@
     "perYear": "par an",
     "perMonth": "par mois",
     "perBook": "par livre",
-    "savings": "2 mois offerts",
+    "savings": "Économise 45 %",
     "badgeBestValue": "Meilleur rapport qualité-prix",
     "badgePopular": "Le plus choisi",
     "cta": "Commencer",
@@ -207,7 +210,8 @@
     "faqTrialA": "Oui ! Votre premier abonnement commence par 14 jours d’essai gratuit. Vous enregistrez un moyen de paiement à la souscription, mais rien n’est prélevé avant la fin de l’essai – si vous résiliez avant, vous ne payez rien.",
     "faqDevicesQ": "Sur quels appareils utiliser Kibuka ?",
     "faqDevicesA": "Kibuka fonctionne sur tous les appareils récents : dans le navigateur, sur iPhone/iPad et sur Android. Vos livres vous suivent partout.",
-    "rights": "Tous droits réservés."
+    "rights": "Tous droits réservés.",
+    "comingSoon": "Les abonnements et les achats à l’unité arrivent bientôt. D’ici là, lis gratuitement le livre du jour, chaque jour."
   },
   "profile": {
     "title": "Profil",

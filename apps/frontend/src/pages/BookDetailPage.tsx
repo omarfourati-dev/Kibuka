@@ -9,6 +9,7 @@ import { LegalFooter } from "../components/legal/LegalFooter";
 import { TopNav } from "../components/layout/TopNav";
 import { WithdrawalWaiver } from "../components/legal/WithdrawalWaiver";
 import { useAppLanguage } from "../hooks/useAppLanguage";
+import { useBillingEnabled } from "../hooks/useBillingEnabled";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { formatPrice } from "../lib/locale";
 
@@ -46,6 +47,8 @@ export default function BookDetailPage() {
   const location = useLocation();
   const { t } = useTranslation();
   const appLanguage = useAppLanguage();
+  // Kauf-UI nur, wenn ENABLE_BILLING sicher an ist — auch nicht beim Laden
+  const canBuy = useBillingEnabled() === true;
 
   const [book, setBook] = useState<BookDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -352,6 +355,15 @@ export default function BookDetailPage() {
                   {t("book.pages", { count: book.page_count })}
                 </span>
                 <span
+                  className="text-xs px-2 py-1 rounded-full font-medium"
+                  style={{
+                    backgroundColor: "var(--color-surface-raised)",
+                    color: "var(--color-text-secondary)",
+                  }}
+                >
+                  {t("bookDetail.aiGenerated")}
+                </span>
+                <span
                   className="text-xs px-2 py-1 rounded-full font-medium capitalize"
                   style={{
                     backgroundColor: "var(--color-surface-raised)",
@@ -405,6 +417,14 @@ export default function BookDetailPage() {
                     />
                     {t("bookDetail.processing")}
                   </div>
+                ) : !canBuy ? (
+                  <p
+                    role="status"
+                    className="text-sm"
+                    style={{ color: "var(--color-text-secondary)" }}
+                  >
+                    {t("bookDetail.buyComingSoon")}
+                  </p>
                 ) : (
                   <>
                     <WithdrawalWaiver
@@ -424,6 +444,12 @@ export default function BookDetailPage() {
                     >
                       {purchasing ? t("bookDetail.redirecting") : buyLabel}
                     </button>
+                    <p
+                      className="text-xs w-full"
+                      style={{ color: "var(--color-text-muted)" }}
+                    >
+                      {t("bookDetail.vatIncluded")}
+                    </p>
                   </>
                 )}
                 {purchaseError && (

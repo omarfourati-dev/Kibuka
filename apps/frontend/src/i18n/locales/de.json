@@ -146,7 +146,10 @@
     "redirecting": "Weiterleitung zu Stripe …",
     "buy": "{{price}} kaufen",
     "buyUnavailable": "Kauf ist derzeit nicht verfügbar.",
-    "preview": "Vorschau"
+    "preview": "Vorschau",
+    "buyComingSoon": "Einzelkäufe starten bald. Das Buch des Tages ist gratis.",
+    "vatIncluded": "Preis inkl. MwSt.",
+    "aiGenerated": "Mit KI erstellt"
   },
   "picker": {
     "label": "Sprachauswahl"
@@ -182,7 +185,7 @@
     "perYear": "pro Jahr",
     "perMonth": "pro Monat",
     "perBook": "pro Buch",
-    "savings": "Spare 2 Monate",
+    "savings": "Spare 45 %",
     "badgeBestValue": "Bestes Preis-Leistungs-Verhältnis",
     "badgePopular": "Beliebteste Wahl",
     "cta": "Jetzt starten",
@@ -206,7 +209,8 @@
     "faqTrialA": "Ja! Dein erstes Abo startet mit 14 Tagen kostenloser Testphase. Du hinterlegst beim Abschluss eine Zahlungsmethode, abgebucht wird aber erst nach Ablauf der Testphase — kündigst du vorher, zahlst du nichts.",
     "faqDevicesQ": "Auf welchen Geräten kann ich Kibuka nutzen?",
     "faqDevicesA": "Kibuka ist auf allen modernen Geräten verfügbar: Web (Browser), iOS (iPhone/iPad) und Android. Deine Bücher sind überall dabei.",
-    "rights": "Alle Rechte vorbehalten."
+    "rights": "Alle Rechte vorbehalten.",
+    "comingSoon": "Abos und Einzelkäufe starten bald. Bis dahin liest du jeden Tag das Buch des Tages gratis."
   },
   "profile": {
     "title": "Profil",

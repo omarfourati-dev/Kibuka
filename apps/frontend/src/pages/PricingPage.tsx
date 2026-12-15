@@ -9,6 +9,7 @@ import { TopNav } from "../components/layout/TopNav";
 import { WithdrawalWaiver } from "../components/legal/WithdrawalWaiver";
 import { PricingCard } from "../components/pricing/PricingCard";
 import { useAppLanguage } from "../hooks/useAppLanguage";
+import { useBillingEnabled } from "../hooks/useBillingEnabled";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { formatPrice } from "../lib/locale";
 import type { Language } from "../lib/rtl";
@@ -127,6 +128,8 @@ export default function PricingPage() {
   const { isAuthenticated, accessToken } = useAuthStore();
   const { t } = useTranslation();
   const lang = useAppLanguage();
+  // Kauf-UI nur, wenn ENABLE_BILLING sicher an ist — auch nicht beim Laden
+  const canBuy = useBillingEnabled() === true;
   usePageTitle(t("meta.pricing"));
   const plans = buildPlans(t, lang);
   const [pendingPlan, setPendingPlan] = useState<PlanId | null>(null);
@@ -225,13 +228,26 @@ export default function PricingPage() {
                 {t(notice)}
               </div>
             )}
-            <div className="mb-8 max-w-2xl mx-auto">
-              <WithdrawalWaiver
-                checked={waiverAccepted}
-                onChange={setWaiverAccepted}
-                showError={waiverMissing}
-              />
-            </div>
+            {canBuy ? (
+              <div className="mb-8 max-w-2xl mx-auto">
+                <WithdrawalWaiver
+                  checked={waiverAccepted}
+                  onChange={setWaiverAccepted}
+                  showError={waiverMissing}
+                />
+              </div>
+            ) : (
+              <p
+                role="status"
+                className="mb-8 max-w-2xl mx-auto rounded-2xl px-5 py-4 text-center font-medium"
+                style={{
+                  backgroundColor: "var(--color-surface-raised)",
+                  color: "var(--color-text-primary)",
+                }}
+              >
+                {t("pricing.comingSoon")}
+              </p>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 items-start max-w-5xl mx-auto">
               {plans.map((plan) => (
                 <PricingCard
@@ -244,11 +260,13 @@ export default function PricingPage() {
                   isHighlighted={plan.isHighlighted}
                   badge={plan.badge}
                   ctaLabel={
-                    pendingPlan === plan.id
-                      ? t("pricing.redirecting")
-                      : t("pricing.cta")
+                    !canBuy
+                      ? undefined
+                      : pendingPlan === plan.id
+                        ? t("pricing.redirecting")
+                        : t("pricing.cta")
                   }
-                  onCta={() => void handleCta(plan.id)}
+                  onCta={canBuy ? () => void handleCta(plan.id) : undefined}
                 />
               ))}
             </div>

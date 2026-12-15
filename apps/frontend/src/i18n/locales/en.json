@@ -146,7 +146,10 @@
     "redirecting": "Redirecting to Stripe…",
     "buy": "Buy for {{price}}",
     "buyUnavailable": "Purchasing isn’t available right now.",
-    "preview": "Preview"
+    "preview": "Preview",
+    "buyComingSoon": "Single purchases are coming soon. The book of the day is free.",
+    "vatIncluded": "Price incl. VAT",
+    "aiGenerated": "Created with AI"
   },
   "picker": {
     "label": "Language selection"
@@ -182,7 +185,7 @@
     "perYear": "per year",
     "perMonth": "per month",
     "perBook": "per book",
-    "savings": "2 months free",
+    "savings": "Save 45%",
     "badgeBestValue": "Best value",
     "badgePopular": "Most popular",
     "cta": "Get started",
@@ -206,7 +209,8 @@
     "faqTrialA": "Yes! Your first subscription starts with a 14-day free trial. You add a payment method when you sign up, but you won’t be charged until the trial ends – cancel before then and you pay nothing.",
     "faqDevicesQ": "Which devices can I use Kibuka on?",
     "faqDevicesA": "Kibuka works on all modern devices: in your web browser, on iPhone/iPad and on Android. Your books go wherever you go.",
-    "rights": "All rights reserved."
+    "rights": "All rights reserved.",
+    "comingSoon": "Subscriptions and single purchases are coming soon. Until then, read the book of the day for free every day."
   },
   "profile": {
     "title": "Profile",
