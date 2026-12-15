@@ -47,7 +47,9 @@ def _openai_client(verdict: str = "SAFE", flagged: bool = False) -> MagicMock:
     return client
 
 
-def _service(text_client: MagicMock, openai_client: MagicMock) -> BookGenerationService:
+def _service(
+    text_client: MagicMock, openai_client: MagicMock, reasoning_effort: str = ""
+) -> BookGenerationService:
     tts = AsyncMock()
     tts.synthesize = AsyncMock(
         side_effect=lambda text, language, book_id, page_number: TTSResult(  # noqa: ARG005
@@ -64,6 +66,7 @@ def _service(text_client: MagicMock, openai_client: MagicMock) -> BookGeneration
         text_client=text_client,
         story_model="qwen3:8b",
         safety_model="gpt-4.1-mini",
+        reasoning_effort=reasoning_effort,
         book_repository=repo,
         tts_service=tts,
         image_service=images,
@@ -196,3 +199,39 @@ class TestBackwardCompatibility:
 
         story_call = openai.chat.completions.create.call_args_list[0]
         assert story_call.kwargs["model"] == "gpt-4.1"
+
+
+class TestReasoningEffort:
+    """Lokale Denk-Modelle (Qwen3.5, Gemma 4) verbrauchen ohne
+    reasoning_effort=none das ganze Token-Budget fürs Nachdenken —
+    gemessen auf myvps: 600 Tokens, leere Antwort."""
+
+    @pytest.mark.asyncio
+    async def test_text_calls_carry_configured_reasoning_effort(self) -> None:
+        text = _text_client([json.dumps(_STORY)])
+        openai = _openai_client()
+        svc = _service(text, openai, reasoning_effort="none")
+
+        await svc.generate_daily_book()
+
+        for call in text.chat.completions.create.call_args_list:
+            assert call.kwargs["reasoning_effort"] == "none"
+
+    @pytest.mark.asyncio
+    async def test_safety_verdict_on_openai_never_gets_reasoning_effort(self) -> None:
+        """gpt-4.1-mini lehnt den Parameter ab — er darf nur an den Text-Client."""
+        text = _text_client([json.dumps(_STORY)])
+        openai = _openai_client()
+        svc = _service(text, openai, reasoning_effort="none")
+
+        await svc.generate_daily_book()
+
+        assert "reasoning_effort" not in openai.chat.completions.create.call_args.kwargs
+
+    @pytest.mark.asyncio
+    async def test_no_reasoning_effort_by_default(self) -> None:
+        text = _text_client([json.dumps(_STORY)])
+
+        await _service(text, _openai_client()).generate_daily_book()
+
+        assert "reasoning_effort" not in text.chat.completions.create.call_args.kwargs

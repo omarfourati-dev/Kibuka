@@ -213,6 +213,7 @@ class TestStartupShutdown:
         openai_client = MagicMock(name="openai")
         _fake_settings.llm_story_model = "qwen3:8b"
         _fake_settings.safety_model = "gpt-4.1-mini"
+        _fake_settings.llm_reasoning_effort = "none"
 
         mock_session_maker = MagicMock(return_value=AsyncMock())
         with (
@@ -239,3 +240,4 @@ class TestStartupShutdown:
         assert service._openai is openai_client
         assert service._story_model == "qwen3:8b"
         assert service._safety_model == "gpt-4.1-mini"
+        assert service._reasoning_effort == "none"

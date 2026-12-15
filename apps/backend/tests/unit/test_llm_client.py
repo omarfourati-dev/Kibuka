@@ -41,6 +41,10 @@ class TestLlmSettings:
     def test_safety_verdict_model_stays_an_openai_model(self) -> None:
         assert _settings(llm_base_url=_OLLAMA_URL).safety_model == "gpt-4.1-mini"
 
+    def test_reasoning_effort_is_off_by_default(self) -> None:
+        """OpenAI-Nicht-Reasoning-Modelle (gpt-4.1) lehnen den Parameter ab."""
+        assert _settings().llm_reasoning_effort == ""
+
     def test_base_url_switches_to_local(self) -> None:
         s = _settings(llm_base_url=_OLLAMA_URL, llm_story_model="qwen3:8b")
         assert s.llm_is_local is True
