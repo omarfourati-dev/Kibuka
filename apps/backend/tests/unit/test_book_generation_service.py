@@ -211,7 +211,8 @@ class TestGenerateDailyBook:
         """The free OpenAI Moderation API must be called as a hard safety gate."""
         await service.generate_daily_book()
 
-        mock_openai_client.moderations.create.assert_called_once()
+        # Gate 1: German title + pages; gate 2: all translations (before images)
+        assert mock_openai_client.moderations.create.call_count == 2
 
     @pytest.mark.asyncio
     async def test_generate_daily_book_raises_if_moderation_flags_content(

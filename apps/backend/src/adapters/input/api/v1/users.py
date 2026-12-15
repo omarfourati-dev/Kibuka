@@ -1,15 +1,34 @@
 from __future__ import annotations
 
+import logging
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
+from .....core.domain.entities.purchase import BookSubscriptionStatus
 from .....core.domain.entities.user import User
+from .....core.ports.output.i_book_subscription_repository import IBookSubscriptionRepository
+from .....core.ports.output.i_subscription_canceller import ISubscriptionCanceller
 from .....core.ports.output.i_user_repository import IUserRepository
 from ..dependencies import get_current_user, get_user_repository
+from .billing import get_billing_adapter, get_subscription_repository
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+#: Stripe can still charge (or retry charging) in these states.
+_BILLABLE = frozenset(
+    {
+        BookSubscriptionStatus.TRIALING,
+        BookSubscriptionStatus.ACTIVE,
+        BookSubscriptionStatus.PAST_DUE,
+        BookSubscriptionStatus.UNPAID,
+        BookSubscriptionStatus.PAUSED,
+        BookSubscriptionStatus.INCOMPLETE,
+    }
+)
 
 
 class UserResponse(BaseModel):
@@ -78,9 +97,32 @@ async def update_me(
 async def delete_me(
     user_id: Annotated[str, Depends(get_current_user)],
     repo: Annotated[IUserRepository, Depends(get_user_repository)],
+    subscriptions: Annotated[IBookSubscriptionRepository, Depends(get_subscription_repository)],
+    canceller: Annotated[ISubscriptionCanceller, Depends(get_billing_adapter)],
 ) -> None:
-    """GDPR Art. 17 — anonymize personal data, then soft delete."""
+    """GDPR Art. 17 — end billing, anonymize personal data, then soft delete.
+
+    The Stripe subscription is cancelled FIRST: after anonymization the
+    cancellation button can no longer match the account, so a forgotten
+    subscription would keep charging. If Stripe fails the account stays
+    (502) and the user can retry.
+    """
     user = await _load_current_user(repo, user_id)
+    sub = await subscriptions.get_current_for_user(user.id)
+    if (
+        sub is not None
+        and sub.stripe_subscription_id
+        and sub.status in _BILLABLE
+        and not sub.cancel_at_period_end
+    ):
+        try:
+            await canceller.cancel_at_period_end(sub.stripe_subscription_id)
+        except Exception as exc:
+            logger.exception("Account deletion %s: Stripe cancellation failed", user.id)
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Subscription could not be cancelled; account was not deleted",
+            ) from exc
     await repo.anonymize(user.id)
     await repo.delete(user.id)
 

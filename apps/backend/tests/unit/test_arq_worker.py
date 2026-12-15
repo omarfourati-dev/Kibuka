@@ -80,6 +80,10 @@ _fake_settings.s3_access_key_id = ""
 _fake_settings.s3_secret_access_key = ""
 _fake_settings.s3_endpoint_url = ""
 
+# llm_client binds the config MODULE at import — bind it to the real one
+# before the stub below, otherwise later test modules see the stub's settings.
+import src.adapters.output.ai.llm_client  # noqa: E402, F401
+
 _real_config_module = sys.modules.get("src.infrastructure.config")
 _config_stub = types.ModuleType("src.infrastructure.config")
 _config_stub.settings = _fake_settings  # type: ignore[attr-defined]

@@ -93,7 +93,8 @@ class TestRouting:
 
         await _service(text, openai).generate_daily_book()
 
-        openai.moderations.create.assert_awaited_once()
+        # Story-Gate + Übersetzungs-Gate
+        assert openai.moderations.create.await_count == 2
         openai.chat.completions.create.assert_awaited_once()
         assert openai.chat.completions.create.call_args.kwargs["model"] == "gpt-4.1-mini"
 

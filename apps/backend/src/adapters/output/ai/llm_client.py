@@ -15,11 +15,16 @@ Kein Modul legt mehr eine eigene ``AsyncOpenAI()``-Instanz an.
 from __future__ import annotations
 
 from functools import cache
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from openai import AsyncOpenAI
 
-from ....infrastructure.config import Settings, settings
+# Module import (not the names): settings is read at call time, so tests can
+# swap or monkeypatch it and nothing is evaluated at import.
+from ....infrastructure import config as _config
+
+if TYPE_CHECKING:
+    from ....infrastructure.config import Settings
 
 #: Platzhalter-Key für lokale Endpunkte: Ollama prüft ihn nicht, das SDK
 #: verlangt aber einen nicht-leeren Wert.
@@ -66,18 +71,19 @@ def create_openai_client(cfg: Settings) -> AsyncOpenAI:
 @cache
 def get_text_client() -> AsyncOpenAI:
     """Prozessweit geteilter Text-Client (ein Connection-Pool)."""
-    return create_text_client(settings)
+    return create_text_client(_config.settings)
 
 
 def text_call_options() -> dict[str, Any]:
     """Zusatzparameter für Aufrufe an den Text-Client (nie an OpenAI-Pflichtteile)."""
-    if settings.llm_reasoning_effort:
-        return {"reasoning_effort": settings.llm_reasoning_effort}
+    if _config.settings.llm_reasoning_effort:
+        return {"reasoning_effort": _config.settings.llm_reasoning_effort}
     return {}
 
 
 async def embed_with(client: AsyncOpenAI, texts: list[str]) -> list[list[float]]:
     """Embeddings mit dem konfigurierten Modell, Dimension geprüft."""
-    response = await client.embeddings.create(input=texts, model=settings.llm_embedding_model)
+    cfg = _config.settings
+    response = await client.embeddings.create(input=texts, model=cfg.llm_embedding_model)
     vectors = [item.embedding for item in response.data]
-    return check_embedding_dimensions(vectors, settings.llm_embedding_dimensions)
+    return check_embedding_dimensions(vectors, cfg.llm_embedding_dimensions)

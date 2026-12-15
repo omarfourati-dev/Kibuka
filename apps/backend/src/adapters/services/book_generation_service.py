@@ -150,20 +150,32 @@ class BookGenerationService:
         german_title: str = cast(str, story_data["title"])
         german_pages: list[str] = cast(list[str], story_data["pages"])
 
-        # 2. Content safety check (Moderation API gate + GPT verdict)
-        full_text = " ".join(german_pages)
+        # 2. Content safety check (Moderation API gate + GPT verdict) on
+        #    everything German that gets published — title included.
+        full_text = "\n".join([german_title, *german_pages])
         is_safe = await self._validate_content_safety(full_text)
         if not is_safe:
             raise ValueError("Content safety check failed")
 
-        # 3. Translate all pages into AR, FR, EN
+        # 3. Translate title + all pages into AR, FR, EN
         translated: dict[Language, list[str]] = {}
+        translated_titles: dict[Language, str] = {}
         for target_lang in (Language.AR, Language.FR, Language.EN):
+            translated_titles[target_lang] = await self._translate_page(german_title, target_lang)
             translated_pages: list[str] = []
             for page_text in german_pages:
                 translated_text = await self._translate_page(page_text, target_lang)
                 translated_pages.append(translated_text)
             translated[target_lang] = translated_pages
+
+        # 3b. Translations are published too (and may come from a small local
+        #     model): hard moderation gate BEFORE paying for images and audio.
+        translated_texts = [
+            text for lang in translated for text in (translated_titles[lang], *translated[lang])
+        ]
+        if await self._is_flagged(translated_texts):
+            logger.warning("Moderation API flagged a translation — rejecting book")
+            raise ValueError("Content safety check failed")
 
         # 4. Build BookPage objects (illustrations + TTS happen per page)
         pages: list[BookPage] = []
@@ -225,20 +237,9 @@ class BookGenerationService:
         # 6. Build translations for all 4 languages (title only)
         book_translations: list[BookTranslation] = [
             BookTranslation(book_id=book_id, language=Language.DE, title=german_title),
-            BookTranslation(
-                book_id=book_id,
-                language=Language.AR,
-                title=await self._translate_page(german_title, Language.AR),
-            ),
-            BookTranslation(
-                book_id=book_id,
-                language=Language.FR,
-                title=await self._translate_page(german_title, Language.FR),
-            ),
-            BookTranslation(
-                book_id=book_id,
-                language=Language.EN,
-                title=await self._translate_page(german_title, Language.EN),
+            *(
+                BookTranslation(book_id=book_id, language=lang, title=translated_titles[lang])
+                for lang in (Language.AR, Language.FR, Language.EN)
             ),
         ]
 
@@ -352,11 +353,7 @@ class BookGenerationService:
         2. GPT verdict — child-suitability for ages 3-8 ("SAFE"/"UNSAFE"),
            which the Moderation categories alone do not cover.
         """
-        moderation = await self._openai.moderations.create(
-            model=_MODERATION_MODEL,
-            input=text,
-        )
-        if moderation.results[0].flagged:
+        if await self._is_flagged([text]):
             logger.warning("Moderation API flagged generated story — rejecting book")
             return False
 
@@ -365,6 +362,14 @@ class BookGenerationService:
             prompt, client=self._openai, model=self._safety_model, max_tokens=16
         )
         return verdict.strip().upper() == "SAFE"
+
+    async def _is_flagged(self, texts: list[str]) -> bool:
+        """OpenAI Moderation (multilingual, free) — True if any text is flagged."""
+        moderation = await self._openai.moderations.create(
+            model=_MODERATION_MODEL,
+            input=texts,
+        )
+        return any(result.flagged for result in moderation.results)
 
     # ------------------------------------------------------------------
     # Utility
