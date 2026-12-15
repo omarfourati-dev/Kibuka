@@ -6,11 +6,15 @@ brauchen echte Routen: get/patch/delete /users/me + /users/me/export.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from src.adapters.input.api.dependencies import get_current_user, get_user_repository
+from src.adapters.input.api.v1.billing import get_billing_adapter, get_subscription_repository
 from src.adapters.input.api.v1.users import router as users_router
+from src.core.domain.entities.purchase import BookSubscription, BookSubscriptionStatus
 from src.core.domain.entities.user import User, UserRole, UserStatus
 
 USER_ID = "user-1"
@@ -48,13 +52,53 @@ class FakeUserRepo:
         self.anonymized.append(user_id)
 
 
+class FakeSubscriptionRepo:
+    def __init__(self, sub: BookSubscription | None = None) -> None:
+        self.sub = sub
+
+    async def get_current_for_user(self, user_id: str) -> BookSubscription | None:
+        return self.sub if self.sub and self.sub.user_id == user_id else None
+
+
+class FakeCanceller:
+    def __init__(self, fail: bool = False) -> None:
+        self.fail = fail
+        self.cancelled: list[str] = []
+
+    async def cancel_at_period_end(self, stripe_subscription_id: str) -> datetime | None:
+        if self.fail:
+            raise RuntimeError("stripe down")
+        self.cancelled.append(stripe_subscription_id)
+        return None
+
+
+def _active_sub(**overrides: object) -> BookSubscription:
+    data: dict[str, object] = {
+        "id": "sub-row-1",
+        "user_id": USER_ID,
+        "plan": "monthly",
+        "status": BookSubscriptionStatus.ACTIVE,
+        "stripe_subscription_id": "sub_123",
+        "current_period_end": datetime.now(UTC) + timedelta(days=10),
+    }
+    data.update(overrides)
+    return BookSubscription(**data)  # type: ignore[arg-type]
+
+
 def _build_client(
-    repo: FakeUserRepo | None = None, authenticated: bool = True
+    repo: FakeUserRepo | None = None,
+    authenticated: bool = True,
+    subs: FakeSubscriptionRepo | None = None,
+    canceller: FakeCanceller | None = None,
 ) -> tuple[TestClient, FakeUserRepo]:
     repo = repo or FakeUserRepo()
+    subs = subs or FakeSubscriptionRepo()
+    canceller = canceller or FakeCanceller()
     app = FastAPI()
     app.include_router(users_router, prefix="/api/v1")
     app.dependency_overrides[get_user_repository] = lambda: repo
+    app.dependency_overrides[get_subscription_repository] = lambda: subs
+    app.dependency_overrides[get_billing_adapter] = lambda: canceller
     if authenticated:
         app.dependency_overrides[get_current_user] = lambda: USER_ID
     return TestClient(app, raise_server_exceptions=False), repo
@@ -108,6 +152,54 @@ class TestDeleteMe:
         assert response.status_code == 204
         assert USER_ID in repo.anonymized
         assert USER_ID in repo.deleted
+
+    def test_cancels_active_stripe_subscription_before_deleting(self) -> None:
+        """Vorher lief die Abbuchung nach dem Löschen weiter — und weil das
+        Konto anonymisiert war, fand auch der Kündigungsbutton das Abo nicht mehr."""
+        canceller = FakeCanceller()
+        client, repo = _build_client(subs=FakeSubscriptionRepo(_active_sub()), canceller=canceller)
+
+        response = client.delete("/api/v1/users/me")
+
+        assert response.status_code == 204
+        assert canceller.cancelled == ["sub_123"]
+        assert USER_ID in repo.deleted
+
+    def test_keeps_account_when_stripe_cancellation_fails(self) -> None:
+        """Lieber Löschung ablehnen (Nutzer kann erneut versuchen) als ein
+        nicht mehr kündbares Abo hinterlassen."""
+        client, repo = _build_client(
+            subs=FakeSubscriptionRepo(_active_sub()), canceller=FakeCanceller(fail=True)
+        )
+
+        response = client.delete("/api/v1/users/me")
+
+        assert response.status_code == 502
+        assert repo.anonymized == []
+        assert repo.deleted == []
+
+    def test_skips_stripe_when_subscription_already_ends(self) -> None:
+        canceller = FakeCanceller()
+        client, repo = _build_client(
+            subs=FakeSubscriptionRepo(_active_sub(cancel_at_period_end=True)),
+            canceller=canceller,
+        )
+
+        response = client.delete("/api/v1/users/me")
+
+        assert response.status_code == 204
+        assert canceller.cancelled == []
+        assert USER_ID in repo.deleted
+
+    def test_inactive_subscription_is_not_touched(self) -> None:
+        canceller = FakeCanceller()
+        client, _ = _build_client(
+            subs=FakeSubscriptionRepo(_active_sub(status=BookSubscriptionStatus.CANCELED)),
+            canceller=canceller,
+        )
+
+        assert client.delete("/api/v1/users/me").status_code == 204
+        assert canceller.cancelled == []
 
 
 class TestExportMe:
