@@ -235,3 +235,46 @@ class TestReasoningEffort:
         await _service(text, _openai_client()).generate_daily_book()
 
         assert "reasoning_effort" not in text.chat.completions.create.call_args.kwargs
+
+
+class TestSafetyCoversEverythingPublished:
+    """Titel und Übersetzungen erscheinen im Buch — sie müssen durch dieselbe
+    harte Moderation wie die deutschen Seiten (Übersetzungen schreibt ggf.
+    ein kleines lokales Modell)."""
+
+    @pytest.mark.asyncio
+    async def test_title_is_part_of_the_first_safety_gate(self) -> None:
+        text = _text_client([json.dumps(_STORY)])
+        openai = _openai_client()
+
+        await _service(text, openai).generate_daily_book()
+
+        first_input = openai.moderations.create.call_args_list[0].kwargs["input"]
+        assert "Der kleine Igel" in str(first_input)
+        verdict_prompt = openai.chat.completions.create.call_args.kwargs["messages"][-1]["content"]
+        assert "Der kleine Igel" in verdict_prompt
+
+    @pytest.mark.asyncio
+    async def test_translations_pass_moderation(self) -> None:
+        text = _text_client([json.dumps(_STORY)])
+        openai = _openai_client()
+
+        await _service(text, openai).generate_daily_book()
+
+        moderated = " ".join(
+            str(c.kwargs["input"]) for c in openai.moderations.create.call_args_list
+        )
+        assert "Übersetzt" in moderated
+
+    @pytest.mark.asyncio
+    async def test_flagged_translation_blocks_the_book(self) -> None:
+        text = _text_client([json.dumps(_STORY)])
+        openai = _openai_client()
+        clean = MagicMock(results=[MagicMock(flagged=False)])
+        flagged = MagicMock(results=[MagicMock(flagged=False), MagicMock(flagged=True)])
+        openai.moderations.create = AsyncMock(side_effect=[clean, flagged])
+        svc = _service(text, openai)
+
+        with pytest.raises(ValueError, match="Content safety check failed"):
+            await svc.generate_daily_book()
+        svc._repo.save.assert_not_awaited()
