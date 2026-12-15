@@ -25,6 +25,10 @@ Rechtstexte auf `omarfourati.de` wurden **nicht** geprüft.
 - [ ] **`ENABLE_BILLING` steht laut Notiz vom 28.10. in Produktion auf `true`** (mit Sandbox-Keys).
       GitHub-Secret auf `false` setzen, damit die Kaufbuttons bis zur Freigabe verschwinden.
 
+- [ ] **Der tägliche Buch-Job liefert offenbar nichts mehr.** In der Produktions-DB liegen nur 3 Bücher
+      (21.–23.10.2026, Abfrage vom 15.12.). Laut Code soll täglich um 06:00 UTC eins entstehen.
+      Ursache offen, zuerst die Worker-Logs prüfen. Ohne neue Bücher ist das Abo nicht verkaufbar (siehe R12)
+
 ## 3. Offen — Technik, vor dem Verkauf nötig
 
 - [ ] Käufe: Unique-Constraint (Nutzer + Buch) und Speicherung verarbeiteter Stripe-Event-IDs (doppelte Webhooks)
@@ -45,7 +49,7 @@ Rechtstexte auf `omarfourati.de` wurden **nicht** geprüft.
 
 ## 4. Offen — Technik, sinnvoll
 
-- [ ] Täglicher Buch-Job: Wiederholung bei Fehlern, Sentry im Worker, `/health` prüft DB und Redis
+- [ ] Täglicher Buch-Job: Wiederholung bei Fehlern, Alarm bei fehlendem Tagesbuch, Sentry im Worker, `/health` prüft DB und Redis
 - [ ] Startseite zeigt bei Serverfehlern einen leeren Katalog statt einer Fehlermeldung
 - [ ] Preise an einer Stelle pflegen (Frontend, Config und DB-Default 1,99 sind getrennt)
 - [ ] Playwright in die CI. Es fehlen E2E-Tests für Registrierung und einen echten Stripe-Test-Checkout.

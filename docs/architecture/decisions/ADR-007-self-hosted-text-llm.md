@@ -72,7 +72,7 @@ Datenmüll-Vektoren zu speichern.
 
 **Stand heute:** RAG ist in Kibuka nicht verdrahtet (`/ai/rag`,
 `/ai/documents` liefern Platzhalter, `ingest_document` wird nirgends
-aufgerufen). Es sind sehr wahrscheinlich **0 Vektoren** gespeichert.
+aufgerufen). In Produktion sind **0 Vektoren** gespeichert (geprüft am 15.12.2026).
 Prüfen auf dem Server (nur lesend, nach OK):
 
 ```sql
