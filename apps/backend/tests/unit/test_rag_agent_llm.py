@@ -114,3 +114,48 @@ def test_vector_store_module_imports() -> None:
     from src.adapters.output.ai.rag import pgvector_store
 
     assert pgvector_store.PgVectorStore
+
+
+class TestReasoningEffortOnTextCalls:
+    @pytest.mark.asyncio
+    async def test_agent_passes_reasoning_effort(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        message = MagicMock(tool_calls=None, content="fertig")
+        message.model_dump = lambda: {"role": "assistant", "content": "fertig"}
+        client = MagicMock()
+        client.chat.completions.create = AsyncMock(
+            return_value=MagicMock(choices=[MagicMock(message=message)])
+        )
+        monkeypatch.setattr(agent_loop, "get_text_client", lambda: client)
+        monkeypatch.setattr(settings, "llm_reasoning_effort", "none")
+
+        await agent_loop.run_agent("Aufgabe", available_tools=[])
+
+        assert client.chat.completions.create.call_args.kwargs["reasoning_effort"] == "none"
+
+    @pytest.mark.asyncio
+    async def test_adapter_passes_reasoning_effort(self) -> None:
+        from src.adapters.output.ai.openai_adapter import OpenAIAdapter
+
+        completion = MagicMock(choices=[MagicMock(message=MagicMock(content="ok"))])
+        client = MagicMock()
+        client.chat.completions.create = AsyncMock(return_value=completion)
+        adapter = OpenAIAdapter(client=client, default_model="qwen3.5:4b", reasoning_effort="none")
+
+        stream = await adapter.chat_completion([{"role": "user", "content": "Hi"}], model="")
+        _ = [p async for p in stream]
+
+        assert client.chat.completions.create.call_args.kwargs["reasoning_effort"] == "none"
+
+    @pytest.mark.asyncio
+    async def test_adapter_omits_reasoning_effort_by_default(self) -> None:
+        from src.adapters.output.ai.openai_adapter import OpenAIAdapter
+
+        completion = MagicMock(choices=[MagicMock(message=MagicMock(content="ok"))])
+        client = MagicMock()
+        client.chat.completions.create = AsyncMock(return_value=completion)
+        adapter = OpenAIAdapter(client=client)
+
+        stream = await adapter.chat_completion([{"role": "user", "content": "Hi"}], model="")
+        _ = [p async for p in stream]
+
+        assert "reasoning_effort" not in client.chat.completions.create.call_args.kwargs
