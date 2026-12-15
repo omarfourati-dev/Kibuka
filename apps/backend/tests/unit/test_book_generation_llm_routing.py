@@ -279,3 +279,33 @@ class TestSafetyCoversEverythingPublished:
         with pytest.raises(ValueError, match="Content safety check failed"):
             await svc.generate_daily_book()
         svc._repo.save.assert_not_awaited()
+
+
+class TestStoryPrompt:
+    """Gefunden bei der Messung auf myvps: qwen3.5 verweigerte 8–10 Jahre,
+    weil der System-Prompt fest "3-8 Jahre" vorgab; ohne Seitenzahl lieferten
+    kleine Modelle oft nur 1–2 Seiten."""
+
+    @staticmethod
+    async def _story_messages(age: AgeRange) -> list[dict[str, str]]:
+        text = _text_client([json.dumps(_STORY)])
+        await _service(text, _openai_client())._generate_story_german(BookTheme.VALUES, age)
+        return text.chat.completions.create.call_args.kwargs["messages"]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("age", list(AgeRange))
+    async def test_prompt_never_contradicts_the_requested_age(self, age: AgeRange) -> None:
+        messages = await self._story_messages(age)
+        system = messages[0]["content"]
+        assert "3-8" not in system
+        assert age.value in " ".join(m["content"] for m in messages)
+
+    @pytest.mark.asyncio
+    async def test_prompt_states_the_page_count(self) -> None:
+        messages = await self._story_messages(AgeRange.YOUNG)
+        assert "6 bis 8 Seiten" in messages[0]["content"]
+
+    def test_safety_prompt_covers_the_oldest_age_band(self) -> None:
+        from src.adapters.services.book_generation_service import SAFETY_CHECK_PROMPT
+
+        assert "3-10" in SAFETY_CHECK_PROMPT
