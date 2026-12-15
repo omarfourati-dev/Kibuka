@@ -6,6 +6,12 @@ import i18n from "../../i18n/config";
 import ar from "../../i18n/locales/ar.json";
 import PricingPage from "../PricingPage";
 
+// ─── Mock Billing-Schalter (ENABLE_BILLING) ─────────────────────────────────
+let billingEnabled: boolean | null = true;
+vi.mock("../../hooks/useBillingEnabled", () => ({
+  useBillingEnabled: () => billingEnabled,
+}));
+
 // Mock PricingCard to isolate PricingPage tests
 vi.mock("../../components/pricing/PricingCard", () => ({
   PricingCard: ({
@@ -18,14 +24,14 @@ vi.mock("../../components/pricing/PricingCard", () => ({
     title: string;
     price: string;
     badge?: string;
-    ctaLabel: string;
-    onCta: () => void;
+    ctaLabel?: string;
+    onCta?: () => void;
   }) => (
     <div data-testid="pricing-card">
       <span data-testid="card-title">{title}</span>
       <span data-testid="card-price">{price}</span>
       {badge && <span data-testid="card-badge">{badge}</span>}
-      <button onClick={onCta}>{ctaLabel}</button>
+      {ctaLabel && <button onClick={onCta}>{ctaLabel}</button>}
     </div>
   ),
 }));
@@ -55,6 +61,7 @@ function clickCta(title: string) {
 
 describe("PricingPage", () => {
   beforeEach(() => {
+    billingEnabled = true;
     vi.stubGlobal("fetch", vi.fn());
     assignMock.mockReset();
     Object.defineProperty(window, "location", {
@@ -69,6 +76,46 @@ describe("PricingPage", () => {
   });
 
   afterEach(() => vi.unstubAllGlobals());
+
+  describe("solange der Verkauf aus ist (ENABLE_BILLING=false)", () => {
+    beforeEach(() => {
+      billingEnabled = false;
+    });
+
+    it("offers no checkout button on any plan", () => {
+      renderPricingPage();
+      expect(screen.getAllByTestId("pricing-card")).toHaveLength(3);
+      expect(
+        screen.queryByRole("button", { name: i18n.t("pricing.cta") }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("asks for no withdrawal waiver", () => {
+      renderPricingPage();
+      expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    });
+
+    it("says that subscriptions are coming soon", () => {
+      renderPricingPage();
+      expect(
+        screen.getByText(i18n.t("pricing.comingSoon")),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("shows no checkout button while the billing switch is still loading", () => {
+    billingEnabled = null;
+    renderPricingPage();
+    expect(
+      screen.queryByRole("button", { name: i18n.t("pricing.cta") }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("states the real yearly saving (12 × 14,99 € vs. 99 € ≈ 45 %)", () => {
+    renderPricingPage();
+    expect(i18n.t("pricing.savings")).toMatch(/45/);
+    expect(i18n.t("pricing.savings")).not.toMatch(/2 Monate/);
+  });
 
   it("renders the three real plans — no Wochenpaket", () => {
     renderPricingPage();

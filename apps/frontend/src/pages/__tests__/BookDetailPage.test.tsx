@@ -25,6 +25,12 @@ vi.mock("../../components/reader/LanguagePicker", () => ({
   ),
 }));
 
+// ─── Mock Billing-Schalter (ENABLE_BILLING) ─────────────────────────────────
+let billingEnabled: boolean | null = true;
+vi.mock("../../hooks/useBillingEnabled", () => ({
+  useBillingEnabled: () => billingEnabled,
+}));
+
 // ─── Mock useHistory ─────────────────────────────────────────────────────────
 const mockNavigate = vi.fn();
 const mockHistory = { push: mockNavigate, replace: vi.fn(), goBack: vi.fn() };
@@ -94,6 +100,7 @@ function renderBookDetailPage(bookId = "book-1", search = "") {
 
 describe("BookDetailPage", () => {
   beforeEach(() => {
+    billingEnabled = true;
     vi.stubGlobal("fetch", vi.fn());
     mockNavigate.mockReset();
   });
@@ -117,6 +124,54 @@ describe("BookDetailPage", () => {
     renderBookDetailPage();
     await waitFor(() => {
       expect(screen.getByText("Das große Abenteuer")).toBeInTheDocument();
+    });
+  });
+
+  it("offers no purchase while selling is switched off", async () => {
+    billingEnabled = false;
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve(mockBook),
+    } as Response);
+
+    renderBookDetailPage();
+    await waitFor(() => {
+      expect(screen.getByText("Das große Abenteuer")).toBeInTheDocument();
+    });
+    expect(
+      screen.queryByRole("button", { name: /kaufen|buy|€/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(
+      screen.getByText(i18n.t("bookDetail.buyComingSoon")),
+    ).toBeInTheDocument();
+  });
+
+  it("states that the book price includes VAT", async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve(mockBook),
+    } as Response);
+
+    renderBookDetailPage();
+    await waitFor(() => {
+      expect(
+        screen.getByText(i18n.t("bookDetail.vatIncluded")),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("marks the book as AI-generated (KI-Verordnung Art. 50)", async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve(mockBook),
+    } as Response);
+
+    renderBookDetailPage();
+    await waitFor(() => {
+      expect(
+        screen.getByText(i18n.t("bookDetail.aiGenerated")),
+      ).toBeInTheDocument();
     });
   });
 
