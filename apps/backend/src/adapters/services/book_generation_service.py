@@ -42,16 +42,19 @@ logger = logging.getLogger(__name__)
 # Prompt templates
 # ---------------------------------------------------------------------------
 
-STORY_SYSTEM_PROMPT = """Du bist ein Kinderbuchautor für Kinder von 3-8 Jahren.
+# Altersband steht in der User-Nachricht (3-5, 5-8 oder 8-10) — hier kein
+# fester Bereich, sonst verweigern Modelle Bücher für 8-10-Jährige.
+STORY_SYSTEM_PROMPT = """Du bist ein Kinderbuchautor für Kinder von 3 bis 10 Jahren.
 STRENGE REGELN:
 - Nur kindgerechte, positive Inhalte
 - Keine Gewalt, Angst, politische Themen, religiöse Konflikte
 - Einfache Sprache (A1-A2 Niveau für Zielgruppe)
+- Die Geschichte hat 6 bis 8 Seiten
 - Jede Seite: 2-4 Sätze, max 50 Wörter
 - Format: Antworte NUR mit validem JSON: {"title": "...", "pages": ["...", "..."]}
 """
 
-SAFETY_CHECK_PROMPT = """Prüfe ob folgender Text kindgerecht ist (für Kinder 3-8 Jahre).
+SAFETY_CHECK_PROMPT = """Prüfe ob folgender Text kindgerecht ist (für Kinder 3-10 Jahre).
 <story>{text}</story>
 Antworte NUR mit "SAFE" oder "UNSAFE"."""
 
