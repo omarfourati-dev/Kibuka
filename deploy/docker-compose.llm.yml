@@ -1,0 +1,29 @@
+# Kibuka an den gemeinsamen Stack "shared-llm" anbinden (Override-Datei).
+# Ollama selbst gehört nicht zu Kibuka, siehe eigener Ordner/Repo "shared-llm".
+# Diese Datei hängt nur Backend und Worker an dessen internes Netz "llm";
+# ohne das Netz ist die Base-URL nicht erreichbar.
+#
+# Erst aktivieren, wenn shared-llm läuft und das Netz "llm" existiert,
+# sonst bricht "docker compose up" mit "network llm not found" ab.
+# Aktivierung in der Server-.env von Kibuka:
+#   COMPOSE_FILE=docker-compose.yml:deploy/docker-compose.llm.yml
+#   LLM_BASE_URL=http://ollama:11434/v1
+#   LLM_STORY_MODEL=gemma4:e2b
+#   LLM_CHAT_MODEL=gemma4:e2b
+#   LLM_REASONING_EFFORT=none
+#   LLM_TIMEOUT_SECONDS=600
+# Zurück auf OpenAI: LLM_BASE_URL leeren, Backend und Worker neu starten.
+
+services:
+  backend:
+    networks:
+      - app_network
+      - llm
+  worker:
+    networks:
+      - app_network
+      - llm
+
+networks:
+  llm:
+    external: true

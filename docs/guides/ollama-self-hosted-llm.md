@@ -4,14 +4,14 @@ Stand: 15.12.2026. Entscheidung und Architektur: `docs/architecture/decisions/AD
 
 ## Was läuft wo
 
-|                             |                                                                                                                                                                  |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Container                   | `ollama` (Image `ollama/ollama:0.40.22`), Compose in `myvps:~/shared-llm/docker-compose.yml` (Quelle: `deploy/ollama/docker-compose.yml`)                        |
-| Erreichbar                  | nur intern: `http://ollama:11434/v1` im Docker-Netz `llm` (`--internal`, kein Port nach außen, kein Caddy)                                                       |
-| Grenzen                     | 7 GiB RAM (myvps hat **keinen Swap**), 4 von 6 vCPU, 1 Modell geladen, 1 Anfrage gleichzeitig, Warteschlange 4                                                   |
-| Leerlauf                    | Modell wird nach 5 min entladen (`OLLAMA_KEEP_ALIVE=5m`)                                                                                                         |
-| Modelle (geladen am 15.12.) | `gemma3:4b` 3,4 GB · `gemma4:e2b` 4,6 GB · `qwen3:4b` 2,5 GB · `qwen3.5:4b` 3,3 GB · `qwen3.5:9b` 6,6 GB · `qwen3:8b` 5,2 GB (zusammen ~26 GB Platte)            |
-| Monitoring                  | `server-monitoring`: Container im Alarm „Container läuft nicht“, `OllamaMemoryNearLimit` (> 95 % RAM-Limit, 10 min) — **lokal committet, noch nicht ausgerollt** |
+|                             |                                                                                                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Container                   | `ollama` (Image `ollama/ollama:0.40.22`), Compose in `myvps:~/shared-llm/docker-compose.yml` (Quelle: eigener Stack `C:\private\shared-llm`, nicht Teil von Kibuka) |
+| Erreichbar                  | nur intern: `http://ollama:11434/v1` im Docker-Netz `llm` (`--internal`, kein Port nach außen, kein Caddy)                                                          |
+| Grenzen                     | 7 GiB RAM (myvps hat **keinen Swap**), 4 von 6 vCPU, 1 Modell geladen, 1 Anfrage gleichzeitig, Warteschlange 4                                                      |
+| Leerlauf                    | Modell wird nach 5 min entladen (`OLLAMA_KEEP_ALIVE=5m`)                                                                                                            |
+| Modelle (geladen am 15.12.) | `gemma3:4b` 3,4 GB · `gemma4:e2b` 4,6 GB · `qwen3:4b` 2,5 GB · `qwen3.5:4b` 3,3 GB · `qwen3.5:9b` 6,6 GB · `qwen3:8b` 5,2 GB (zusammen ~26 GB Platte)               |
+| Monitoring                  | `server-monitoring`: Container im Alarm „Container läuft nicht“, `OllamaMemoryNearLimit` (> 95 % RAM-Limit, 10 min) — **lokal committet, noch nicht ausgerollt**    |
 
 Kibuka ist **nicht** umgeschaltet und läuft weiter komplett auf OpenAI.
 
@@ -57,7 +57,10 @@ Nachdenken trotzdem im Antworttext; das Modell ist unbrauchbar.
 
 - gemma4:e2b schreibt in der **französischen** Fassung einen **spanischen** Satz („Lo escucha en el gran árbol viejo“).
 - gemma3:4b setzt **japanische** Zeichen („楽しい“) mitten in den **arabischen** Text.
+- qwen3:8b mischt **russische** und **englische** Wörter in den arabischen Text („деревو“, „الدّaddy“).
 - Namen werden verstümmelt (Fritz → „فريت“).
+
+Modellvergleich für alle Apps (Tokens/s, RAM, DE/EN/FR/AR) und Rohdaten: `shared-llm/README.md`.
 
 Kibuka ist eine Sprachlern-App für Kinder. Ein falscher Satz in einer falschen Sprache ist hier
 ein Produktfehler, kein Schönheitsfehler, und kein Prüfschritt (Moderation, SAFE/UNSAFE)
@@ -92,7 +95,7 @@ Umstellung **rund 1 $ im Monat** und verschlechtert die Qualität deutlich.
 In der Server-`.env` von Kibuka (nach OK):
 
 ```
-COMPOSE_FILE=docker-compose.yml:deploy/ollama/docker-compose.kibuka-llm.yml
+COMPOSE_FILE=docker-compose.yml:deploy/docker-compose.llm.yml
 LLM_BASE_URL=http://ollama:11434/v1
 LLM_STORY_MODEL=gemma4:e2b
 LLM_CHAT_MODEL=gemma4:e2b
