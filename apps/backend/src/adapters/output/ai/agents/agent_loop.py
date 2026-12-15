@@ -1,6 +1,7 @@
 """
 ReAct Agent Loop: Think → Act (tool call) → Observe → repeat.
-Uses OpenAI Function Calling. No LangChain/LlamaIndex.
+Uses OpenAI-compatible function calling on the central text LLM
+(OpenAI or Ollama). No LangChain/LlamaIndex.
 """
 
 from __future__ import annotations
@@ -8,12 +9,12 @@ from __future__ import annotations
 import json
 from typing import Any, cast
 
-from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletionMessageParam, ChatCompletionToolParam
 
+from .....infrastructure.config import settings
+from ..llm_client import get_text_client
 from .tool_registry import execute_tool, get_tools
 
-_openai = AsyncOpenAI()
 MAX_ITERATIONS = 10
 
 
@@ -30,8 +31,8 @@ async def run_agent(
     messages.append({"role": "user", "content": task})
 
     for _ in range(MAX_ITERATIONS):
-        response = await _openai.chat.completions.create(
-            model="gpt-4o",
+        response = await get_text_client().chat.completions.create(
+            model=settings.llm_chat_model,
             messages=cast(list[ChatCompletionMessageParam], messages),
             tools=cast(list[ChatCompletionToolParam], tools),
             tool_choice="auto",

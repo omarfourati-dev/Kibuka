@@ -7,12 +7,26 @@ from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletionMessageParam
 
 from ....core.ports.output.i_ai_client import IAIClient
+from .llm_client import check_embedding_dimensions
 
 
 class OpenAIAdapter(IAIClient):
-    def __init__(self, api_key: str, default_model: str = "gpt-4.1-mini") -> None:
-        self._client = AsyncOpenAI(api_key=api_key)
+    """IAIClient über jeden OpenAI-kompatiblen Endpunkt (OpenAI oder Ollama).
+
+    Den Client liefert die zentrale Fabrik in ``llm_client``.
+    """
+
+    def __init__(
+        self,
+        client: AsyncOpenAI,
+        default_model: str = "gpt-4.1-mini",
+        embedding_model: str = "text-embedding-3-small",
+        embedding_dimensions: int | None = None,
+    ) -> None:
+        self._client = client
         self._default_model = default_model
+        self._embedding_model = embedding_model
+        self._embedding_dimensions = embedding_dimensions
 
     async def chat_completion(
         self,
@@ -44,11 +58,14 @@ class OpenAIAdapter(IAIClient):
 
         return _stream() if stream else _no_stream()
 
-    async def embed(
-        self, texts: list[str], model: str = "text-embedding-3-small"
-    ) -> list[list[float]]:
-        response = await self._client.embeddings.create(input=texts, model=model)
-        return [item.embedding for item in response.data]
+    async def embed(self, texts: list[str], model: str = "") -> list[list[float]]:
+        response = await self._client.embeddings.create(
+            input=texts, model=model or self._embedding_model
+        )
+        vectors = [item.embedding for item in response.data]
+        if self._embedding_dimensions is None:
+            return vectors
+        return check_embedding_dimensions(vectors, self._embedding_dimensions)
 
     async def count_tokens(self, text: str, model: str) -> int:
         import tiktoken

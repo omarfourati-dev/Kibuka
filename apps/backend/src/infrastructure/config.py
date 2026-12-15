@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import Field, model_validator
+from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 #: Shipped default — only acceptable in development; see validator below.
@@ -13,6 +13,7 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
+        populate_by_name=True,
     )
 
     # App
@@ -67,9 +68,36 @@ class Settings(BaseSettings):
     # AI
     openai_api_key: str = ""
     google_tts_credentials_json: str = ""
-    default_chat_model: str = "gpt-4.1-mini"
-    embedding_model: str = "text-embedding-3-small"
     ai_cost_limit_usd_per_day: float = 10.0
+
+    # Text-LLM (OpenAI-kompatibel). Leere llm_base_url = OpenAI; für das
+    # selbst gehostete Modell z. B. http://ollama:11434/v1 setzen.
+    # Moderation, Sicherheitsurteil, Bilder und TTS bleiben immer bei OpenAI.
+    llm_base_url: str = ""
+    #: Nur für den lokalen Endpunkt; der OpenAI-Key wird nie an ihn gesendet.
+    llm_api_key: str = ""
+    llm_chat_model: str = Field(
+        default="gpt-4.1-mini",
+        validation_alias=AliasChoices("llm_chat_model", "default_chat_model"),
+    )
+    #: Story und Übersetzungen der Bücher.
+    llm_story_model: str = "gpt-4.1"
+    llm_embedding_model: str = Field(
+        default="text-embedding-3-small",
+        validation_alias=AliasChoices("llm_embedding_model", "embedding_model"),
+    )
+    #: Muss zur pgvector-Spalte document_chunks.embedding passen
+    #: (siehe docs/architecture/decisions/ zur Neuindizierung).
+    llm_embedding_dimensions: int = 1536
+    #: CPU-Inferenz ohne GPU braucht für eine Geschichte Minuten, nicht Sekunden.
+    llm_timeout_seconds: float = 120.0
+    #: Zweites, unabhängiges Urteil "kindgerecht?" — immer ein OpenAI-Modell.
+    safety_model: str = "gpt-4.1-mini"
+
+    @property
+    def llm_is_local(self) -> bool:
+        """True, wenn Text-KI nicht bei OpenAI läuft (z. B. Ollama)."""
+        return bool(self.llm_base_url) and "api.openai.com" not in self.llm_base_url
 
     # Storage (S3-compatible)
     s3_bucket: str = "kibuka-books"

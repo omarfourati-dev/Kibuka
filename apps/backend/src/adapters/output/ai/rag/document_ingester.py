@@ -1,5 +1,5 @@
 """
-RAG Step 1: Document → Text extraction → Token chunks → OpenAI embeddings → pgvector
+RAG Step 1: Document → Text extraction → Token chunks → embeddings (text LLM) → pgvector
 Supports PDF, Word (.docx), plain text.
 """
 
@@ -8,21 +8,24 @@ from __future__ import annotations
 import io
 import uuid
 from datetime import UTC, datetime
+from functools import cache
 
 import tiktoken
 from docx import Document as DocxDocument
-from openai import AsyncOpenAI
 from pypdf import PdfReader
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ....adapters.output.persistence.models import DocumentChunkModel
+from ...persistence.models import DocumentChunkModel
+from ..llm_client import embed_with, get_text_client
 
 CHUNK_SIZE = 500
 CHUNK_OVERLAP = 50
-EMBEDDING_MODEL = "text-embedding-3-small"
 
-_tokenizer = tiktoken.get_encoding("cl100k_base")
-_openai = AsyncOpenAI()
+
+@cache
+def _tokenizer() -> tiktoken.Encoding:
+    """Lazy: tiktoken lädt die Kodierung beim ersten Gebrauch aus dem Netz."""
+    return tiktoken.get_encoding("cl100k_base")
 
 
 def extract_text(content: bytes, content_type: str) -> str:
@@ -36,19 +39,18 @@ def extract_text(content: bytes, content_type: str) -> str:
 
 
 def chunk_text(text: str) -> list[str]:
-    tokens = _tokenizer.encode(text)
+    tokens = _tokenizer().encode(text)
     chunks = []
     start = 0
     while start < len(tokens):
         end = min(start + CHUNK_SIZE, len(tokens))
-        chunks.append(_tokenizer.decode(tokens[start:end]))
+        chunks.append(_tokenizer().decode(tokens[start:end]))
         start += CHUNK_SIZE - CHUNK_OVERLAP
     return chunks
 
 
 async def embed_texts(texts: list[str]) -> list[list[float]]:
-    response = await _openai.embeddings.create(input=texts, model=EMBEDDING_MODEL)
-    return [item.embedding for item in response.data]
+    return await embed_with(get_text_client(), texts)
 
 
 async def ingest_document(

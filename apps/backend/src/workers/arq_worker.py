@@ -14,9 +14,9 @@ import logging
 
 from arq import cron
 from arq.connections import RedisSettings
-from openai import AsyncOpenAI
 
 from ..adapters.output.ai.image_service import OpenAIImageService
+from ..adapters.output.ai.llm_client import create_openai_client, create_text_client
 from ..adapters.output.ai.tts_service import GoogleTTSService
 from ..adapters.output.persistence.repositories.book_repository import SqlBookRepository
 from ..adapters.output.storage.s3_storage_service import S3StorageService
@@ -44,8 +44,10 @@ async def startup(ctx: dict) -> None:  # type: ignore[type-arg]
     """
     logger.info("ARQ worker starting up — wiring service dependencies")
 
-    # External AI client — OpenAI covers story, translations, safety and images
-    openai_client = AsyncOpenAI(api_key=settings.openai_api_key)
+    # OpenAI: moderation, safety verdict and images — always OpenAI.
+    openai_client = create_openai_client(settings)
+    # Text LLM: story + translations — OpenAI or self-hosted (LLM_BASE_URL).
+    text_client = create_text_client(settings)
 
     # Storage
     storage_service = S3StorageService(
@@ -83,6 +85,9 @@ async def startup(ctx: dict) -> None:  # type: ignore[type-arg]
         tts_service=tts_service,
         image_service=image_service,
         price_single=settings.book_price_single_eur,
+        text_client=text_client,
+        story_model=settings.llm_story_model,
+        safety_model=settings.safety_model,
     )
 
     ctx["book_generation_service"] = book_generation_service
@@ -126,8 +131,9 @@ class WorkerSettings:
     max_jobs = 10
 
     #: Seconds before a job is considered timed out.
-    #: Book generation involves multiple Claude + DALL-E + TTS calls — allow 10 min.
-    job_timeout = 600
+    #: Book generation: story + ~27 translation calls + 9 images + 36 TTS calls.
+    #: A CPU-only local LLM needs far longer than OpenAI — allow 30 min.
+    job_timeout = 1800
 
     #: Interval (seconds) between worker health-check log lines.
     health_check_interval = 30

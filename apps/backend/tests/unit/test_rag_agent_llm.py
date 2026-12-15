@@ -107,3 +107,10 @@ class TestAgentLoop:
 
         assert result == "fertig"
         assert client.chat.completions.create.call_args.kwargs["model"] == "qwen3:8b"
+
+
+def test_vector_store_module_imports() -> None:
+    """Gleicher kaputter Relativ-Import wie retriever (src.adapters.adapters…)."""
+    from src.adapters.output.ai.rag import pgvector_store
+
+    assert pgvector_store.PgVectorStore

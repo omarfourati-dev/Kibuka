@@ -8,11 +8,11 @@ from datetime import UTC, datetime
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ....adapters.output.persistence.models import DocumentChunkModel, DocumentModel
-from ....core.ports.output.i_vector_store import IVectorStore
+from .....core.ports.output.i_vector_store import IVectorStore
+from ...persistence.models import DocumentChunkModel, DocumentModel
 
 
-class PgVectorStore(IVectorStore):  # type: ignore[misc]
+class PgVectorStore(IVectorStore):
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 

@@ -12,6 +12,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 
+from .....adapters.output.ai.llm_client import get_text_client
 from .....adapters.output.ai.openai_adapter import OpenAIAdapter
 from .....adapters.output.persistence.repositories.ai_usage_repository import (
     SessionScopedAIUsageRepository,
@@ -31,8 +32,8 @@ router = APIRouter(prefix="/ai", tags=["ai"])
 #: without them the event loop may garbage-collect a running task.
 _background_tasks: set[asyncio.Task[None]] = set()
 
-#: Server-side allowlist — client-supplied model ids outside this set are
-#: rejected so callers cannot escalate to arbitrary expensive models.
+#: Server-side allowlist (OpenAI mode) — client-supplied model ids outside
+#: this set are rejected so callers cannot escalate to expensive models.
 ALLOWED_CHAT_MODELS = frozenset({"gpt-4.1-mini", "gpt-4.1"})
 
 #: Upper bound on message length to cap per-request token spend.
@@ -81,12 +82,17 @@ stream_limiter = StreamLimiter(max_concurrent=MAX_CONCURRENT_STREAMS_PER_USER)
 
 @cache
 def get_ai_client() -> IAIClient:
-    """Provide the chat AI client — OpenAI is the template's LLM provider.
+    """Provide the chat AI client on the central text LLM (OpenAI or Ollama).
 
     Cached so all requests share one adapter (and its HTTP connection pool);
     tests bypass the cache via FastAPI dependency_overrides.
     """
-    return OpenAIAdapter(api_key=settings.openai_api_key)
+    return OpenAIAdapter(
+        client=get_text_client(),
+        default_model=settings.llm_chat_model,
+        embedding_model=settings.llm_embedding_model,
+        embedding_dimensions=settings.llm_embedding_dimensions,
+    )
 
 
 @cache
@@ -103,7 +109,8 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)
     space_id: str
     conversation_id: str | None = None
-    model: str = "gpt-4.1-mini"
+    #: None = settings.llm_chat_model
+    model: str | None = None
 
 
 class RagRequest(BaseModel):
@@ -119,7 +126,16 @@ class AgentRequest(BaseModel):
     tools: list[str] = ["web_search", "rag_search"]
 
 
+def allowed_chat_models() -> frozenset[str]:
+    """Local LLM: only the configured model (no paid detour to OpenAI)."""
+    if settings.llm_is_local:
+        return frozenset({settings.llm_chat_model})
+    return ALLOWED_CHAT_MODELS
+
+
 def _estimate_cost_usd(model: str, prompt_tokens: int, completion_tokens: int) -> float:
+    if settings.llm_is_local:
+        return 0.0  # self-hosted: no per-token provider bill
     input_price, output_price = MODEL_PRICES_USD_PER_1M[model]
     return (prompt_tokens * input_price + completion_tokens * output_price) / 1_000_000
 
@@ -135,10 +151,12 @@ async def chat(
     if not settings.enable_ai:
         raise HTTPException(status_code=404, detail="Feature not available")
 
-    if body.model not in ALLOWED_CHAT_MODELS:
+    model = body.model or settings.llm_chat_model
+    allowed = allowed_chat_models()
+    if model not in allowed:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Model not allowed. Allowed models: {sorted(ALLOWED_CHAT_MODELS)}",
+            detail=f"Model not allowed. Allowed models: {sorted(allowed)}",
         )
 
     daily_cost = await usage_repo.get_daily_cost_usd(user_id)
@@ -159,16 +177,16 @@ async def chat(
             id=str(uuid.uuid4()),
             space_id=body.space_id,
             user_id=user_id,
-            model=body.model,
+            model=model,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
             total_tokens=prompt_tokens + completion_tokens,
-            cost_usd=_estimate_cost_usd(body.model, prompt_tokens, completion_tokens),
+            cost_usd=_estimate_cost_usd(model, prompt_tokens, completion_tokens),
             feature="chat",
         )
 
     try:
-        prompt_tokens = await ai_client.count_tokens(body.message, body.model)
+        prompt_tokens = await ai_client.count_tokens(body.message, model)
         # Fail-closed accounting: reserve the prompt cost BEFORE any paid
         # provider call. An invalid space_id fails here (FK) and the request
         # is rejected with zero provider spend.
@@ -181,7 +199,7 @@ async def chat(
             ) from exc
         deltas = await ai_client.chat_completion(
             [{"role": "user", "content": body.message}],
-            body.model,
+            model,
             stream=True,
             max_tokens=MAX_COMPLETION_TOKENS,
         )
@@ -198,7 +216,7 @@ async def chat(
             if not completion_text:
                 return
             try:
-                completion_tokens = await ai_client.count_tokens(completion_text, body.model)
+                completion_tokens = await ai_client.count_tokens(completion_text, model)
                 await usage_repo.save(_usage_row(0, completion_tokens))
             except Exception:
                 # The prompt reservation is already persisted; losing the

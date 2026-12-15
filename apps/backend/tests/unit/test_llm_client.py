@@ -11,12 +11,12 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+
 from src.adapters.output.ai.llm_client import (
     EmbeddingDimensionError,
     create_openai_client,
     create_text_client,
 )
-
 from src.adapters.output.ai.openai_adapter import OpenAIAdapter
 from src.adapters.output.persistence.models import DocumentChunkModel
 from src.infrastructure.config import Settings
@@ -88,7 +88,9 @@ class TestClientFactory:
         assert client.api_key == "local-key"
 
     def test_text_client_uses_configured_timeout(self) -> None:
-        client = create_text_client(_settings(llm_timeout_seconds=300.0))
+        client = create_text_client(
+            _settings(llm_timeout_seconds=300.0, openai_api_key="sk-test-key")
+        )
         assert client.timeout == 300.0
 
     def test_openai_client_ignores_local_base_url(self) -> None:

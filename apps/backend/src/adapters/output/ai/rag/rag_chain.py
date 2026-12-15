@@ -5,13 +5,12 @@ from __future__ import annotations
 from collections.abc import AsyncGenerator
 from typing import cast
 
-from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletionMessageParam
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .....infrastructure.config import settings
+from ..llm_client import get_text_client
 from .retriever import retrieve
-
-_openai = AsyncOpenAI()
 
 SYSTEM_PROMPT = """You are a helpful assistant.
 Answer ONLY based on the provided context.
@@ -22,7 +21,7 @@ async def ask(
     query: str,
     space_id: str,
     db: AsyncSession,
-    model: str = "gpt-4.1-mini",
+    model: str | None = None,
     top_k: int = 5,
 ) -> AsyncGenerator[str, None]:
     chunks = await retrieve(query, space_id, db, top_k)
@@ -31,8 +30,10 @@ async def ask(
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": f"Context:\n{context}\n\nQuestion: {query}"},
     ]
-    response = await _openai.chat.completions.create(
-        model=model, messages=cast(list[ChatCompletionMessageParam], messages), stream=True
+    response = await get_text_client().chat.completions.create(
+        model=model or settings.llm_chat_model,
+        messages=cast(list[ChatCompletionMessageParam], messages),
+        stream=True,
     )
     async for chunk in response:
         if chunk.choices[0].delta.content:

@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-from openai import AsyncOpenAI
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ....adapters.output.persistence.models import DocumentChunkModel, DocumentModel
-
-_openai = AsyncOpenAI()
+from ...persistence.models import DocumentChunkModel, DocumentModel
+from ..llm_client import embed_with, get_text_client
 
 
 async def retrieve(
@@ -17,8 +15,7 @@ async def retrieve(
     db: AsyncSession,
     top_k: int = 5,
 ) -> list[str]:
-    response = await _openai.embeddings.create(input=[query], model="text-embedding-3-small")
-    query_embedding = response.data[0].embedding
+    query_embedding = (await embed_with(get_text_client(), [query]))[0]
 
     result = await db.execute(
         select(DocumentChunkModel.content)

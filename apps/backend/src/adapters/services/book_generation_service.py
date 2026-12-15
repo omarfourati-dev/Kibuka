@@ -2,10 +2,10 @@
 
 Pipeline:
     1. Pick a random theme + age range.
-    2. Generate a German story via OpenAI GPT.
+    2. Generate a German story via the text LLM (OpenAI or local Ollama).
     3. Validate content safety: OpenAI Moderation API (hard gate) followed by
        a GPT child-suitability verdict.
-    4. Translate each page into AR, FR, EN via GPT.
+    4. Translate each page into AR, FR, EN via the text LLM.
     5. Generate per-page DALL-E illustrations via IImageService.
     6. Generate TTS audio per page per language via ITTSService (Google Cloud).
     7. Assemble the Book domain entity.
@@ -67,10 +67,18 @@ _LANGUAGE_NAMES: dict[Language, str] = {
     Language.EN: "Englische",
 }
 
-#: GPT model for story generation and translations.
+#: Default model for story generation and translations (overridable, e.g. a
+#: local Ollama model via settings.llm_story_model).
 _MODEL = "gpt-4.1"
-#: Cheaper GPT model for the short SAFE/UNSAFE verdict.
+#: Cheaper OpenAI model for the short SAFE/UNSAFE verdict — always OpenAI.
 _SAFETY_MODEL = "gpt-4.1-mini"
+
+#: Plausible page count for a picture book; anything outside is a broken answer.
+_MIN_PAGES = 3
+_MAX_PAGES = 16
+
+#: Reasoning models (Qwen3, DeepSeek-R1 …) prefix answers with <think>…</think>.
+_REASONING_BLOCK = re.compile(r"<think>[\s\S]*?</think>", re.IGNORECASE)
 #: OpenAI Moderation model — free hard gate before the LLM verdict.
 _MODERATION_MODEL = "omni-moderation-latest"
 
@@ -100,8 +108,21 @@ class BookGenerationService:
         tts_service: ITTSService,
         image_service: IImageService,
         price_single: float = 2.99,
+        *,
+        text_client: AsyncOpenAI | None = None,
+        story_model: str = _MODEL,
+        safety_model: str = _SAFETY_MODEL,
     ) -> None:
+        """
+        Args:
+            openai_client: OpenAI — Moderation und Sicherheitsurteil (immer OpenAI).
+            text_client: Story und Übersetzungen; OpenAI oder lokales Modell.
+                Ohne Angabe läuft alles über ``openai_client``.
+        """
         self._openai = openai_client
+        self._text = text_client if text_client is not None else openai_client
+        self._story_model = story_model
+        self._safety_model = safety_model
         self._repo = book_repository
         self._tts = tts_service
         self._images = image_service
@@ -248,24 +269,39 @@ class BookGenerationService:
         user_prompt: str,
         *,
         system_prompt: str | None = None,
-        model: str = _MODEL,
+        client: AsyncOpenAI | None = None,
+        model: str | None = None,
         max_tokens: int = 2048,
+        json_mode: bool = False,
     ) -> str:
-        """Single GPT chat call; returns the assistant message text."""
+        """Single chat call; returns the assistant text without reasoning blocks.
+
+        Defaults to the text client + story model; the safety verdict passes
+        the OpenAI client explicitly.
+        """
         messages: list[ChatCompletionMessageParam] = []
         if system_prompt is not None:
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": user_prompt})
 
-        response = await self._openai.chat.completions.create(
-            model=model,
-            max_tokens=max_tokens,
-            messages=messages,
-        )
+        target = client if client is not None else self._text
+        if json_mode:
+            response = await target.chat.completions.create(
+                model=model or self._story_model,
+                max_tokens=max_tokens,
+                messages=messages,
+                response_format={"type": "json_object"},
+            )
+        else:
+            response = await target.chat.completions.create(
+                model=model or self._story_model,
+                max_tokens=max_tokens,
+                messages=messages,
+            )
         content = response.choices[0].message.content
         if content is None:
-            raise ValueError("OpenAI returned an empty chat completion")
-        return content
+            raise ValueError("LLM returned an empty chat completion")
+        return _REASONING_BLOCK.sub("", content).strip()
 
     async def _generate_story_german(
         self, theme: BookTheme, age_range: AgeRange
@@ -279,16 +315,18 @@ class BookGenerationService:
         user_prompt += f" Die Geschichte ist für Kinder im Alter von {age_range} Jahren."
 
         for attempt in range(2):
-            raw_text = await self._chat(user_prompt, system_prompt=STORY_SYSTEM_PROMPT)
+            raw_text = await self._chat(
+                user_prompt, system_prompt=STORY_SYSTEM_PROMPT, json_mode=True
+            )
 
             try:
-                return self._parse_json_response(raw_text)
-            except (json.JSONDecodeError, KeyError, TypeError) as exc:
+                return self._validate_story(self._parse_json_response(raw_text))
+            except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
                 if attempt == 0:
                     logger.warning("Story JSON parse failed (attempt 1), retrying: %s", exc)
                     continue
                 raise ValueError(
-                    f"GPT returned invalid story JSON after retry: {raw_text!r}"
+                    f"LLM returned invalid story JSON after retry: {raw_text!r}"
                 ) from exc
 
         # Unreachable, but satisfies mypy
@@ -302,7 +340,9 @@ class BookGenerationService:
         system_prompt = TRANSLATION_SYSTEM_PROMPT.format(language_name=language_name)
 
         translated = await self._chat(german_text, system_prompt=system_prompt, max_tokens=512)
-        return translated.strip()
+        if not translated:
+            raise ValueError(f"LLM returned an empty translation ({target_language})")
+        return translated
 
     async def _validate_content_safety(self, text: str) -> bool:
         """Two-stage safety check, both via OpenAI.
@@ -320,12 +360,27 @@ class BookGenerationService:
             return False
 
         prompt = SAFETY_CHECK_PROMPT.format(text=text)
-        verdict = await self._chat(prompt, model=_SAFETY_MODEL, max_tokens=16)
+        verdict = await self._chat(
+            prompt, client=self._openai, model=self._safety_model, max_tokens=16
+        )
         return verdict.strip().upper() == "SAFE"
 
     # ------------------------------------------------------------------
     # Utility
     # ------------------------------------------------------------------
+
+    @staticmethod
+    def _validate_story(story: dict[str, object]) -> dict[str, object]:
+        """Reject structurally broken stories (small models drift from the format)."""
+        title = story["title"]
+        pages = story["pages"]
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError("story title missing")
+        if not isinstance(pages, list) or not _MIN_PAGES <= len(pages) <= _MAX_PAGES:
+            raise ValueError("story page count out of range")
+        if not all(isinstance(p, str) and p.strip() for p in pages):
+            raise ValueError("story pages must be non-empty strings")
+        return {"title": title.strip(), "pages": [p.strip() for p in pages]}
 
     @staticmethod
     def _parse_json_response(raw: str) -> dict[str, object]:
