@@ -1,7 +1,24 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+
+// Verkauf ist per ENABLE_BILLING schaltbar — Kauf-UI nur, wenn er an ist.
+async function billing(page: Page, enabled: boolean) {
+  await page.route('**/api/v1/billing/config', (r) =>
+    r.fulfill({ status: 200, json: { enabled } }),
+  )
+}
 
 test.describe('Purchase Flow', () => {
+  test('while selling is off, pricing shows no checkout and says coming soon', async ({ page }) => {
+    await billing(page, false)
+    await page.goto('/pricing')
+
+    await expect(page.getByText(/starten bald/)).toBeVisible()
+    await expect(page.locator('button:has-text("Jetzt starten")')).toHaveCount(0)
+    await expect(page.getByRole('checkbox', { name: /widerrufsrecht/i })).toHaveCount(0)
+  })
+
   test('pricing page CTA buttons are visible and clickable', async ({ page }) => {
+    await billing(page, true)
     await page.goto('/pricing')
 
     // All "Jetzt starten" buttons should be visible (one per plan)
@@ -11,15 +28,15 @@ test.describe('Purchase Flow', () => {
     expect(count).toBeGreaterThanOrEqual(1)
   })
 
-  test('clicking a CTA button navigates away from pricing', async ({ page }) => {
+  test('anonymous subscribe CTA sends the visitor to login', async ({ page }) => {
+    // Vorher verschluckte ein .catch jeden Fehler — der Test war immer grün.
+    await billing(page, true)
     await page.goto('/pricing')
-    const ctaButton = page.locator('button:has-text("Jetzt starten")').first()
-    await expect(ctaButton).toBeVisible()
-    await ctaButton.click()
-    // Should navigate somewhere (login, library, or onboarding) — not stay on /pricing
-    await page.waitForURL((url) => !url.pathname.startsWith('/pricing'), { timeout: 5000 }).catch(() => {
-      // If navigation did not happen (e.g. modal opened), that is also acceptable
-    })
+    await page.getByRole('checkbox', { name: /widerrufsrecht/i }).check()
+    const monthly = page.locator('button:has-text("Jetzt starten")').nth(1)
+    await expect(monthly).toBeVisible()
+    await monthly.click()
+    await expect(page).toHaveURL(/\/login\?redirect=%2Fpricing/)
   })
 
   test('FAQ accordion items expand on click', async ({ page }) => {

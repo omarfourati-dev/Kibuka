@@ -44,6 +44,9 @@ test.describe('Rechtliche Pflichtangaben', () => {
   })
 
   test('pricing asks for the withdrawal waiver', async ({ page }) => {
+    await page.route('**/api/v1/billing/config', (r) =>
+      r.fulfill({ status: 200, json: { enabled: true } }),
+    )
     await page.goto('/pricing')
     const waiver = page.getByRole('checkbox', { name: /widerrufsrecht/i })
     await expect(waiver).toBeVisible()

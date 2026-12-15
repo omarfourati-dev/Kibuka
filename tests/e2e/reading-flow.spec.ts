@@ -129,7 +129,7 @@ test.describe('Pricing Page', () => {
 
   test('shows savings badge on yearly plan', async ({ page }) => {
     await page.goto('/pricing')
-    await expect(page.getByText('Spare 2 Monate')).toBeVisible()
+    await expect(page.getByText('Spare 45 %')).toBeVisible()
   })
 })
 
