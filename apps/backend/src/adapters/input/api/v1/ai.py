@@ -92,6 +92,7 @@ def get_ai_client() -> IAIClient:
         default_model=settings.llm_chat_model,
         embedding_model=settings.llm_embedding_model,
         embedding_dimensions=settings.llm_embedding_dimensions,
+        reasoning_effort=settings.llm_reasoning_effort,
     )
 
 

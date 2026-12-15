@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncGenerator
-from typing import cast
+from typing import Any, cast
 
 from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletionMessageParam
@@ -22,11 +22,15 @@ class OpenAIAdapter(IAIClient):
         default_model: str = "gpt-4.1-mini",
         embedding_model: str = "text-embedding-3-small",
         embedding_dimensions: int | None = None,
+        reasoning_effort: str = "",
     ) -> None:
         self._client = client
         self._default_model = default_model
         self._embedding_model = embedding_model
         self._embedding_dimensions = embedding_dimensions
+        self._options: dict[str, Any] = (
+            {"reasoning_effort": reasoning_effort} if reasoning_effort else {}
+        )
 
     async def chat_completion(
         self,
@@ -41,6 +45,7 @@ class OpenAIAdapter(IAIClient):
                 messages=cast(list[ChatCompletionMessageParam], messages),
                 stream=True,
                 max_tokens=max_tokens,
+                **self._options,
             )
             async for chunk in response:
                 delta = chunk.choices[0].delta.content
@@ -53,6 +58,7 @@ class OpenAIAdapter(IAIClient):
                 messages=cast(list[ChatCompletionMessageParam], messages),
                 stream=False,
                 max_tokens=max_tokens,
+                **self._options,
             )
             yield response.choices[0].message.content or ""
 

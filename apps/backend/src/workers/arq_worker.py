@@ -88,6 +88,7 @@ async def startup(ctx: dict) -> None:  # type: ignore[type-arg]
         text_client=text_client,
         story_model=settings.llm_story_model,
         safety_model=settings.safety_model,
+        reasoning_effort=settings.llm_reasoning_effort,
     )
 
     ctx["book_generation_service"] = book_generation_service

@@ -15,6 +15,7 @@ Kein Modul legt mehr eine eigene ``AsyncOpenAI()``-Instanz an.
 from __future__ import annotations
 
 from functools import cache
+from typing import Any
 
 from openai import AsyncOpenAI
 
@@ -37,7 +38,7 @@ def check_embedding_dimensions(vectors: list[list[float]], expected: int) -> lis
                 f"Embedding-Modell liefert {len(vector)} Dimensionen, die "
                 f"Vektor-Spalte erwartet {expected}. Vor einem Modellwechsel "
                 "Spalte migrieren und alle Chunks neu indizieren "
-                "(docs/architecture/decisions/012-self-hosted-text-llm.md)."
+                "(docs/architecture/decisions/ADR-007-self-hosted-text-llm.md)."
             )
     return vectors
 
@@ -66,6 +67,13 @@ def create_openai_client(cfg: Settings) -> AsyncOpenAI:
 def get_text_client() -> AsyncOpenAI:
     """Prozessweit geteilter Text-Client (ein Connection-Pool)."""
     return create_text_client(settings)
+
+
+def text_call_options() -> dict[str, Any]:
+    """Zusatzparameter für Aufrufe an den Text-Client (nie an OpenAI-Pflichtteile)."""
+    if settings.llm_reasoning_effort:
+        return {"reasoning_effort": settings.llm_reasoning_effort}
+    return {}
 
 
 async def embed_with(client: AsyncOpenAI, texts: list[str]) -> list[list[float]]:

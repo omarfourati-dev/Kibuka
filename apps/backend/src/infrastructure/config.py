@@ -87,8 +87,12 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("llm_embedding_model", "embedding_model"),
     )
     #: Muss zur pgvector-Spalte document_chunks.embedding passen
-    #: (siehe docs/architecture/decisions/ zur Neuindizierung).
+    #: (Neuindizierung: docs/architecture/decisions/ADR-007-self-hosted-text-llm.md).
     llm_embedding_dimensions: int = 1536
+    #: Für lokale Denk-Modelle (Qwen3.5, Gemma 4) "none" setzen — sonst geht
+    #: das Token-Budget ans Nachdenken. Leer = Parameter wird nicht gesendet
+    #: (gpt-4.1 lehnt ihn ab).
+    llm_reasoning_effort: str = ""
     #: CPU-Inferenz ohne GPU braucht für eine Geschichte Minuten, nicht Sekunden.
     llm_timeout_seconds: float = 120.0
     #: Zweites, unabhängiges Urteil "kindgerecht?" — immer ein OpenAI-Modell.

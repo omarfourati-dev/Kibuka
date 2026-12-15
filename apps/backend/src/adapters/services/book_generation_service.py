@@ -24,7 +24,7 @@ import logging
 import random
 import re
 from datetime import UTC, datetime
-from typing import cast
+from typing import Any, cast
 from uuid import uuid4
 
 from openai import AsyncOpenAI
@@ -112,6 +112,7 @@ class BookGenerationService:
         text_client: AsyncOpenAI | None = None,
         story_model: str = _MODEL,
         safety_model: str = _SAFETY_MODEL,
+        reasoning_effort: str = "",
     ) -> None:
         """
         Args:
@@ -123,6 +124,8 @@ class BookGenerationService:
         self._text = text_client if text_client is not None else openai_client
         self._story_model = story_model
         self._safety_model = safety_model
+        #: Only for the text client — OpenAI non-reasoning models reject it.
+        self._reasoning_effort = reasoning_effort
         self._repo = book_repository
         self._tts = tts_service
         self._images = image_service
@@ -284,20 +287,18 @@ class BookGenerationService:
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": user_prompt})
 
-        target = client if client is not None else self._text
+        options: dict[str, Any] = {}
         if json_mode:
-            response = await target.chat.completions.create(
-                model=model or self._story_model,
-                max_tokens=max_tokens,
-                messages=messages,
-                response_format={"type": "json_object"},
-            )
-        else:
-            response = await target.chat.completions.create(
-                model=model or self._story_model,
-                max_tokens=max_tokens,
-                messages=messages,
-            )
+            options["response_format"] = {"type": "json_object"}
+        if client is None and self._reasoning_effort:
+            options["reasoning_effort"] = self._reasoning_effort
+        target = client if client is not None else self._text
+        response = await target.chat.completions.create(
+            model=model or self._story_model,
+            max_tokens=max_tokens,
+            messages=messages,
+            **options,
+        )
         content = response.choices[0].message.content
         if content is None:
             raise ValueError("LLM returned an empty chat completion")

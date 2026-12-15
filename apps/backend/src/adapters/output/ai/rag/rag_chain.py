@@ -9,7 +9,7 @@ from openai.types.chat import ChatCompletionMessageParam
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .....infrastructure.config import settings
-from ..llm_client import get_text_client
+from ..llm_client import get_text_client, text_call_options
 from .retriever import retrieve
 
 SYSTEM_PROMPT = """You are a helpful assistant.
@@ -34,6 +34,7 @@ async def ask(
         model=model or settings.llm_chat_model,
         messages=cast(list[ChatCompletionMessageParam], messages),
         stream=True,
+        **text_call_options(),
     )
     async for chunk in response:
         if chunk.choices[0].delta.content:

@@ -12,7 +12,7 @@ from typing import Any, cast
 from openai.types.chat import ChatCompletionMessageParam, ChatCompletionToolParam
 
 from .....infrastructure.config import settings
-from ..llm_client import get_text_client
+from ..llm_client import get_text_client, text_call_options
 from .tool_registry import execute_tool, get_tools
 
 MAX_ITERATIONS = 10
@@ -36,6 +36,7 @@ async def run_agent(
             messages=cast(list[ChatCompletionMessageParam], messages),
             tools=cast(list[ChatCompletionToolParam], tools),
             tool_choice="auto",
+            **text_call_options(),
         )
         message = response.choices[0].message
         messages.append(message.model_dump())
