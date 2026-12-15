@@ -169,10 +169,8 @@ class TestStartupShutdown:
         mock_session_maker = MagicMock(return_value=mock_session_cm)
 
         with (
-            patch(
-                "src.workers.arq_worker.AsyncOpenAI",
-                return_value=MagicMock(),
-            ),
+            patch("src.workers.arq_worker.create_openai_client", return_value=MagicMock()),
+            patch("src.workers.arq_worker.create_text_client", return_value=MagicMock()),
             patch(
                 "src.workers.arq_worker.GoogleTTSService",
                 return_value=MagicMock(),
@@ -207,27 +205,37 @@ class TestStartupShutdown:
         await shutdown(ctx)
 
     @pytest.mark.asyncio
-    async def test_startup_uses_settings_for_openai_key(self) -> None:
-        """OpenAI client must be initialised with the API key from settings."""
+    async def test_startup_builds_clients_through_central_factory(self) -> None:
+        """Text-KI und OpenAI-Pflichtteile kommen aus der zentralen Fabrik —
+        keine eigene AsyncOpenAI()-Instanz mehr im Worker."""
         ctx: dict = {}
-        mock_openai_cls = MagicMock(return_value=MagicMock())
+        text_client = MagicMock(name="text")
+        openai_client = MagicMock(name="openai")
+        _fake_settings.llm_story_model = "qwen3:8b"
+        _fake_settings.safety_model = "gpt-4.1-mini"
 
-        mock_session = AsyncMock()
-        mock_session_cm = AsyncMock()
-        mock_session_cm.__aenter__ = AsyncMock(return_value=mock_session)
-        mock_session_cm.__aexit__ = AsyncMock(return_value=False)
-        mock_session_maker = MagicMock(return_value=mock_session_cm)
-
+        mock_session_maker = MagicMock(return_value=AsyncMock())
         with (
-            patch("src.workers.arq_worker.AsyncOpenAI", mock_openai_cls),
+            patch(
+                "src.workers.arq_worker.create_openai_client", return_value=openai_client
+            ) as make_openai,
+            patch(
+                "src.workers.arq_worker.create_text_client", return_value=text_client
+            ) as make_text,
             patch("src.workers.arq_worker.GoogleTTSService", return_value=MagicMock()),
-            patch("src.workers.arq_worker.OpenAIImageService", return_value=MagicMock()),
+            patch("src.workers.arq_worker.OpenAIImageService") as image_cls,
             patch("src.workers.arq_worker.S3StorageService", return_value=MagicMock()),
             patch("src.workers.arq_worker.SqlBookRepository", return_value=MagicMock()),
             patch("src.workers.arq_worker.async_session_maker", mock_session_maker),
         ):
             await startup(ctx)
 
-        mock_openai_cls.assert_called_once()
-        call_kwargs = mock_openai_cls.call_args
-        assert call_kwargs is not None
+        make_openai.assert_called_once_with(_fake_settings)
+        make_text.assert_called_once_with(_fake_settings)
+        # Bilder bleiben bei OpenAI
+        assert image_cls.call_args.kwargs["openai_client"] is openai_client
+        service = ctx["book_generation_service"]
+        assert service._text is text_client
+        assert service._openai is openai_client
+        assert service._story_model == "qwen3:8b"
+        assert service._safety_model == "gpt-4.1-mini"

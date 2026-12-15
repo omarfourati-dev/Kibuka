@@ -334,3 +334,62 @@ class TestChatCostLimit:
         assert reservation.prompt_tokens > 0
         assert reservation.cost_usd > 0
         assert completion.completion_tokens > 0
+
+
+class TestChatModelFromConfig:
+    """Das Chat-Modell kommt aus der LLM-Config — auch ein lokales Ollama-Modell."""
+
+    def test_chat_without_model_uses_configured_chat_model(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(settings, "llm_chat_model", "gpt-4.1")
+        fake = FakeAIClient(deltas=["ok"])
+
+        _make_client(fake).post("/api/v1/ai/chat", json={"message": "Hi", "space_id": "s-1"})
+
+        assert fake.calls[0]["model"] == "gpt-4.1"
+
+    def test_local_chat_model_is_allowed_and_free(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(settings, "llm_base_url", "http://ollama:11434/v1")
+        monkeypatch.setattr(settings, "llm_chat_model", "qwen3:8b")
+        fake = FakeAIClient(deltas=["Hallo"])
+        usage_repo = FakeUsageRepository()
+
+        response = _make_client(fake, usage_repo=usage_repo).post(
+            "/api/v1/ai/chat", json={"message": "Hi", "space_id": "s-1"}
+        )
+
+        assert response.status_code == 200
+        assert fake.calls[0]["model"] == "qwen3:8b"
+        assert usage_repo.saved
+        assert all(u.model == "qwen3:8b" and u.cost_usd == 0.0 for u in usage_repo.saved)
+
+    def test_local_mode_rejects_openai_models(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Im lokalen Modus gibt es keinen bezahlten Umweg über OpenAI-Modelle."""
+        monkeypatch.setattr(settings, "llm_base_url", "http://ollama:11434/v1")
+        monkeypatch.setattr(settings, "llm_chat_model", "qwen3:8b")
+        fake = FakeAIClient(deltas=["nie"])
+
+        response = _make_client(fake).post(
+            "/api/v1/ai/chat", json={"message": "Hi", "space_id": "s-1", "model": "gpt-4.1"}
+        )
+
+        assert response.status_code == 400
+        assert fake.calls == []
+
+    def test_ai_client_is_built_on_central_text_client(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from src.adapters.input.api.v1 import ai as ai_module
+        from src.adapters.output.ai.openai_adapter import OpenAIAdapter
+
+        sentinel = object()
+        monkeypatch.setattr(ai_module, "get_text_client", lambda: sentinel)
+        ai_module.get_ai_client.cache_clear()
+        try:
+            adapter = ai_module.get_ai_client()
+        finally:
+            ai_module.get_ai_client.cache_clear()
+
+        assert isinstance(adapter, OpenAIAdapter)
+        assert adapter._client is sentinel

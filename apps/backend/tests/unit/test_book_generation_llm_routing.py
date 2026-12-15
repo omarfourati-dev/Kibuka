@@ -1,0 +1,198 @@
+"""Buch-Pipeline mit getrenntem Text-LLM — TDD RED.
+
+Story und Übersetzungen dürfen auf ein lokales Modell (Ollama) umziehen;
+Moderation und Sicherheitsurteil bleiben bei OpenAI, damit die
+Kindersicherheit nie allein an einem kleinen Modell hängt.
+"""
+
+from __future__ import annotations
+
+import json
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from src.adapters.services.book_generation_service import BookGenerationService
+from src.core.domain.value_objects.language import AgeRange, BookTheme, Language
+from src.core.ports.output.i_tts_service import TTSResult
+
+_STORY = {"title": "Der kleine Igel", "pages": ["Seite eins.", "Seite zwei.", "Seite drei."]}
+
+
+def _completion(text: str) -> MagicMock:
+    completion = MagicMock()
+    completion.choices = [MagicMock(message=MagicMock(content=text))]
+    return completion
+
+
+def _text_client(responses: list[str]) -> MagicMock:
+    """Lokaler Client: liefert der Reihe nach die Antworten, danach Übersetzungen."""
+    queue = list(responses)
+
+    async def create(*args: object, **kwargs: object) -> MagicMock:  # noqa: ARG001
+        return _completion(queue.pop(0) if queue else "Übersetzt")
+
+    client = MagicMock()
+    client.chat.completions.create = AsyncMock(side_effect=create)
+    client.moderations.create = AsyncMock(side_effect=AssertionError("Moderation nie lokal"))
+    return client
+
+
+def _openai_client(verdict: str = "SAFE", flagged: bool = False) -> MagicMock:
+    client = MagicMock()
+    client.chat.completions.create = AsyncMock(return_value=_completion(verdict))
+    moderation = MagicMock()
+    moderation.results = [MagicMock(flagged=flagged)]
+    client.moderations.create = AsyncMock(return_value=moderation)
+    return client
+
+
+def _service(text_client: MagicMock, openai_client: MagicMock) -> BookGenerationService:
+    tts = AsyncMock()
+    tts.synthesize = AsyncMock(
+        side_effect=lambda text, language, book_id, page_number: TTSResult(  # noqa: ARG005
+            audio_data=b"a", audio_url="https://x/a.mp3", word_timestamps=[], language=language
+        )
+    )
+    images = AsyncMock()
+    images.generate_illustration = AsyncMock(return_value="https://x/i.png")
+    images.generate_cover = AsyncMock(return_value="https://x/c.png")
+    repo = AsyncMock()
+    repo.save = AsyncMock(side_effect=lambda book: book)
+    return BookGenerationService(
+        openai_client=openai_client,
+        text_client=text_client,
+        story_model="qwen3:8b",
+        safety_model="gpt-4.1-mini",
+        book_repository=repo,
+        tts_service=tts,
+        image_service=images,
+    )
+
+
+class TestRouting:
+    @pytest.mark.asyncio
+    async def test_story_and_translations_run_on_text_client_with_story_model(self) -> None:
+        text = _text_client([json.dumps(_STORY)])
+        openai = _openai_client()
+
+        await _service(text, openai).generate_daily_book()
+
+        models = {c.kwargs["model"] for c in text.chat.completions.create.call_args_list}
+        assert models == {"qwen3:8b"}
+        # 1 Story + 3 Sprachen × (3 Seiten + Titel)
+        assert text.chat.completions.create.await_count == 1 + 3 * 4
+
+    @pytest.mark.asyncio
+    async def test_moderation_and_safety_verdict_stay_on_openai(self) -> None:
+        text = _text_client([json.dumps(_STORY)])
+        openai = _openai_client()
+
+        await _service(text, openai).generate_daily_book()
+
+        openai.moderations.create.assert_awaited_once()
+        openai.chat.completions.create.assert_awaited_once()
+        assert openai.chat.completions.create.call_args.kwargs["model"] == "gpt-4.1-mini"
+
+    @pytest.mark.asyncio
+    async def test_unsafe_openai_verdict_blocks_local_story(self) -> None:
+        text = _text_client([json.dumps(_STORY)])
+
+        with pytest.raises(ValueError, match="Content safety check failed"):
+            await _service(text, _openai_client(verdict="UNSAFE")).generate_daily_book()
+
+    @pytest.mark.asyncio
+    async def test_story_request_asks_for_json_object(self) -> None:
+        """Kleine Modelle halten das Format nur mit JSON-Modus zuverlässig ein."""
+        text = _text_client([json.dumps(_STORY)])
+
+        await _service(text, _openai_client())._generate_story_german(
+            BookTheme.ANIMALS, AgeRange.YOUNG
+        )
+
+        kwargs = text.chat.completions.create.call_args_list[0].kwargs
+        assert kwargs["response_format"] == {"type": "json_object"}
+
+
+class TestSmallModelOutput:
+    @pytest.mark.asyncio
+    async def test_reasoning_block_is_stripped_from_story(self) -> None:
+        """Qwen3 & Co. schreiben <think>…</think> vor die Antwort."""
+        text = _text_client(["<think>Ich plane die Geschichte …</think>\n" + json.dumps(_STORY)])
+
+        story = await _service(text, _openai_client())._generate_story_german(
+            BookTheme.ANIMALS, AgeRange.YOUNG
+        )
+
+        assert story["title"] == "Der kleine Igel"
+
+    @pytest.mark.asyncio
+    async def test_reasoning_block_is_stripped_from_translation(self) -> None:
+        text = _text_client(["<think>kurz überlegen</think>\nThe little hedgehog"])
+
+        result = await _service(text, _openai_client())._translate_page(
+            "Der kleine Igel", Language.EN
+        )
+
+        assert result == "The little hedgehog"
+
+    @pytest.mark.asyncio
+    async def test_story_with_wrong_structure_is_retried(self) -> None:
+        """Seiten als Objekte statt Strings würden später still kaputte Bücher erzeugen."""
+        broken = json.dumps({"title": "X", "pages": [{"text": "Seite"}]})
+        text = _text_client([broken, json.dumps(_STORY)])
+
+        story = await _service(text, _openai_client())._generate_story_german(
+            BookTheme.ANIMALS, AgeRange.YOUNG
+        )
+
+        assert story["pages"] == _STORY["pages"]
+
+    @pytest.mark.asyncio
+    async def test_story_without_pages_fails_after_retry(self) -> None:
+        empty = json.dumps({"title": "X", "pages": []})
+        text = _text_client([empty, empty])
+
+        with pytest.raises(ValueError, match="invalid story"):
+            await _service(text, _openai_client())._generate_story_german(
+                BookTheme.ANIMALS, AgeRange.YOUNG
+            )
+
+    @pytest.mark.asyncio
+    async def test_empty_translation_is_rejected(self) -> None:
+        """Leere Übersetzung = leere Seite im Buch — lieber den Job scheitern lassen."""
+        text = _text_client(["<think>…</think>   "])
+
+        with pytest.raises(ValueError, match="empty"):
+            await _service(text, _openai_client())._translate_page("Hallo", Language.FR)
+
+
+class TestBackwardCompatibility:
+    @pytest.mark.asyncio
+    async def test_without_text_client_everything_runs_on_openai(self) -> None:
+        openai = _openai_client()
+        queue = [json.dumps(_STORY), "SAFE"]
+
+        async def create(*args: object, **kwargs: object) -> MagicMock:  # noqa: ARG001
+            return _completion(queue.pop(0) if queue else "Translated")
+
+        openai.chat.completions.create = AsyncMock(side_effect=create)
+        repo = AsyncMock()
+        repo.save = AsyncMock(side_effect=lambda book: book)
+        tts = AsyncMock()
+        tts.synthesize = AsyncMock(
+            side_effect=lambda text, language, book_id, page_number: TTSResult(  # noqa: ARG005
+                audio_data=b"a", audio_url="u", word_timestamps=[], language=language
+            )
+        )
+        svc = BookGenerationService(
+            openai_client=openai,
+            book_repository=repo,
+            tts_service=tts,
+            image_service=AsyncMock(),
+        )
+
+        await svc.generate_daily_book()
+
+        story_call = openai.chat.completions.create.call_args_list[0]
+        assert story_call.kwargs["model"] == "gpt-4.1"
