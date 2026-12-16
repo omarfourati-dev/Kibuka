@@ -1,6 +1,6 @@
 # Was fehlt bis zum Verkauf
 
-Stand: 15.12.2026. Grundlage ist eine Code-Durchsicht. Stripe-Dashboard, Server-`.env` und die
+Stand: 16.12.2026. Grundlage ist eine Code-Durchsicht. Stripe-Dashboard, Server-`.env` und die
 Rechtstexte auf `omarfourati.de` wurden **nicht** geprüft.
 
 **Sperre:** Kein Live-Verkauf, bevor die Ausländerbehörde die Selbstständigkeit erlaubt
@@ -31,8 +31,7 @@ Rechtstexte auf `omarfourati.de` wurden **nicht** geprüft.
 
 ## 3. Offen — Technik, vor dem Verkauf nötig
 
-- [ ] Käufe: Unique-Constraint (Nutzer + Buch) und Speicherung verarbeiteter Stripe-Event-IDs (doppelte Webhooks)
-- [ ] `charge.refunded` und `charge.dispute.*` verarbeiten (Zugang entziehen)
+- [ ] Stripe-Ablauf einmal in der Sandbox durchspielen (Abschnitt 7)
 - [ ] Checkout-Session: `locale="de"`, AGB-Zustimmung (`consent_collection`), `custom_text`,
       `invoice_creation` für Einzelkäufe
 - [ ] Steuer: `automatic_tax` — erst nach Entscheidung R7
@@ -40,7 +39,7 @@ Rechtstexte auf `omarfourati.de` wurden **nicht** geprüft.
 - [ ] Kündigungsmail zeigt UTC statt deutscher Zeit
 - [ ] Pflichtlinks (Footer) fehlen auf Reader, Login, Landing und `/app`
 - [ ] Werbung: AdSense-Skript lädt vor der Einwilligung, Kennzeichnung für Kinderangebote fehlt
-- [ ] Google Fonts selbst hosten (Abruf überträgt die IP an Google; bremst außerdem das Laden)
+- [ ] Google Fonts selbst hosten (Abruf überträgt die IP an Google)
 - [ ] Datenexport enthält nur Stammdaten. Löschung lässt Kinderprofile, Lesefortschritt, Chats und Refresh-Tokens stehen
 - [ ] Registrierung: Link zur Datenschutzerklärung, Bestätigung der Volljährigkeit
 - [ ] AI-Chat und Agents sind für alle Nutzer offen und nicht moderiert (Kostenrisiko, Jugendschutz):
@@ -52,7 +51,8 @@ Rechtstexte auf `omarfourati.de` wurden **nicht** geprüft.
 - [ ] Täglicher Buch-Job: Wiederholung bei Fehlern, Alarm bei fehlendem Tagesbuch, Sentry im Worker, `/health` prüft DB und Redis
 - [ ] Startseite zeigt bei Serverfehlern einen leeren Katalog statt einer Fehlermeldung
 - [ ] Preise an einer Stelle pflegen (Frontend, Config und DB-Default 1,99 sind getrennt)
-- [ ] Playwright in die CI. Es fehlen E2E-Tests für Registrierung und einen echten Stripe-Test-Checkout.
+- [ ] Playwright in WebKit stabil machen: Seiten laden vereinzelt nicht fertig (Timeout bei `page.goto`, Ursache offen,
+      nicht die externen Abrufe). Danach Playwright in die CI. Es fehlen E2E-Tests für Registrierung und einen echten Stripe-Test-Checkout.
       Der RTL-Test im Reader (`reading-flow.spec.ts:157`) überspringt sich selbst
 - [ ] Willkommensmail-Vorlage; `billing.md`, `auth.md`, `observability.md` aktualisieren
 
@@ -79,6 +79,58 @@ Rechtstexte auf `omarfourati.de` wurden **nicht** geprüft.
 ## 6. Live-Schaltung (erst nach Freigabe)
 
 1. Gewerbe/Behörde, R1–R8 fertig, Abschnitt 3 abgearbeitet
-2. Stripe: Live-Konto, Produkte und Preise, Webhook mit denselben Events, Kundenportal
+2. Stripe-Dashboard im Live-Modus einrichten (Abschnitt 7)
 3. GitHub-Secrets auf Live-Werte setzen, Testkauf mit eigener Karte und Erstattung
 4. `ENABLE_BILLING=true` als letzter Schritt
+
+## 7. Stripe im Detail
+
+Geprüft am 16.12.2026 nur lokal: echtes Stripe-SDK und echte Signaturen gegen einen nachgebauten
+Stripe-Server. **Nicht geprüft:** echte Sandbox, Dashboard-Einstellungen, Produktion. Technik: `docs/features/billing.md`.
+
+### Was geht
+
+- [x] Verkauf aus: Standard ist `false`, beide Checkout-Routen antworten mit 404 und rufen Stripe nicht auf
+- [x] Gefälschte, veränderte und veraltete Webhooks werden abgelehnt
+- [x] Doppelte, gleichzeitige und vertauschte Ereignisse führen nicht zu falschem Zugang
+- [x] Kauf schaltet frei; Abo schaltet je nach Status frei und sperrt
+- [x] Ordentliche Kündigung zum Laufzeitende über `/kuendigen`, Kundenportal
+
+Dabei gefundene und behobene Fehler:
+
+- [x] Erstattungen und Rückbuchungen haben den Zugang nicht entzogen
+- [x] Abo mit offener Zahlung: Die Kündigung über `/kuendigen` lief ins Leere, obwohl Stripe weiter abbucht
+- [x] Abo mit offener Zahlung: Ein zweites Abo war möglich (doppelte Abbuchung), und das Profil zeigte „Kein Abo“
+- [x] Ein gekauftes Buch konnte noch einmal bezahlt werden, und die zweite Zahlung wurde nirgends gespeichert
+- [x] Nach einem Wechsel zwischen Monats- und Jahresabo im Portal wurde der alte Plan angezeigt
+
+### Was fehlt
+
+- [ ] Zwei gleichzeitig offene Abo-Checkouts können zwei Abos erzeugen. `/kuendigen` und die Kontolöschung
+      beenden dann nur eins. Abhilfe: Dashboard-Einstellung 4
+- [ ] Die Erstattung einer Abo-Rechnung beendet das Abo nicht. Es muss im Dashboard zusätzlich gekündigt werden
+- [ ] Kein Alarm bei doppelter Zahlung oder fehlgeschlagenem Webhook, nur Logeinträge
+- [ ] Ist der Verkauf aus, ist auch das Kundenportal aus. Bestehende Kunden können dann nur über `/kuendigen` kündigen
+- [ ] Außerordentliche Kündigungen werden nur gespeichert und müssen von Hand bearbeitet werden
+
+### Was Omar im Stripe-Dashboard tun muss
+
+Zuerst in der Sandbox, später noch einmal im Live-Modus. Die Einstellungen gelten je Modus getrennt.
+
+1. **Webhook-Ziel** `https://kibuka.omarfourati.de/api/v1/billing/webhook` mit genau diesen Ereignissen:
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+   `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`,
+   **neu:** `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`.
+   Ohne die drei neuen Ereignisse greift die Sperre nach einer Erstattung nicht.
+2. **Kundenportal** aktivieren und speichern: Kündigung zum Laufzeitende, Zahlungsmittel ändern, Rechnungen.
+   Planwechsel ausgeschaltet lassen.
+3. **Fehlgeschlagene Zahlungen:** Nach den Wiederholungen das Abo **kündigen**, nicht auf „unbezahlt“ lassen.
+   Sonst kann der Kunde kein neues Abo abschließen. E-Mails an Kunden bei fehlgeschlagener Zahlung einschalten.
+4. **Checkout:** Kunden auf ein Abo begrenzen.
+5. **Steuern / Managed Payments:** erst nach R7 entscheiden.
+6. **Öffentliche Angaben:** Firmenname, Support-Adresse, Links zu AGB und Datenschutz, Text auf dem Kontoauszug.
+
+### Probelauf in der Sandbox
+
+Kauf mit Testkarte, Buch lesen, voll erstatten, Buch gesperrt. Abo abschließen, im Portal und über `/kuendigen`
+kündigen. Fehlgeschlagene Zahlung mit einer Test-Uhr (Test Clock) auslösen.
