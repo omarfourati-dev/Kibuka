@@ -39,6 +39,15 @@ TOKEN_FILE = Path.home() / ".claude" / "dp" / "tokens-for-scripts.json"
 _SECRET = re.compile(r"\b(?:sk|rk|pk|whsec)_[^\s'\"]+")
 
 
+_KINDS = {
+    "sk_live_": "ein LIVE-Schlüssel",
+    "rk_live_": "ein LIVE-Schlüssel",
+    "pk_": "ein veröffentlichbarer Schlüssel",
+    "rk_test_": "ein eingeschränkter Testschlüssel",
+    "whsec_": "ein Webhook-Geheimnis",
+}
+
+
 class SandboxRefused(Exception):
     """Voraussetzung fehlt — es wurde nichts angelegt."""
 
@@ -51,10 +60,12 @@ def load_test_key(store: Path = TOKEN_FILE) -> str:
         raise SandboxRefused("Schlüsseldatei fehlt oder ist kein gültiges JSON") from None
     entry = data.get("stripe_test") if isinstance(data, dict) else None
     key = entry.get("secret_key") if isinstance(entry, dict) else None
-    if not isinstance(key, str) or not key:
+    key = key.strip() if isinstance(key, str) else ""
+    if not key:
         raise SandboxRefused("Kein Eintrag stripe_test.secret_key in der Schlüsseldatei")
     if not key.startswith("sk_test_"):
-        raise SandboxRefused("stripe_test.secret_key ist kein Testschlüssel (sk_test_)")
+        kind = next((k for p, k in _KINDS.items() if key.startswith(p)), "unbekannt")
+        raise SandboxRefused(f"stripe_test.secret_key muss mit sk_test_ beginnen, ist aber: {kind}")
     return key
 
 
