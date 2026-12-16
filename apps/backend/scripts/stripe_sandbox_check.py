@@ -75,6 +75,18 @@ def refuse_foreign_webhooks(endpoints: Iterable[tuple[str, str]]) -> None:
         raise SandboxRefused(f"In dieser Sandbox ist ein Webhook aktiv: {', '.join(active)}")
 
 
+def trust_system_certificates() -> None:
+    """Virenscanner prüfen TLS mit eigenem Zertifikat, das nur Windows kennt.
+
+    Die Prüfung bleibt an, sie nutzt nur den Zertifikatsspeicher des Systems.
+    """
+    try:
+        import truststore
+    except ImportError:
+        return
+    truststore.inject_into_ssl()
+
+
 def safe(error: BaseException) -> str:
     """Stripe nennt in Fehlern Teile des Schlüssels — alles Verdächtige raus."""
     if isinstance(error, stripe.AuthenticationError):
@@ -439,6 +451,7 @@ def main() -> int:
     parser.add_argument("--check-key", action="store_true", help="nur prüfen, ob er hinterlegt ist")
     args = parser.parse_args()
     logging.disable(logging.CRITICAL)
+    trust_system_certificates()
     try:
         key = load_test_key()
         if args.check_key:
