@@ -130,7 +130,17 @@ Zuerst in der Sandbox, später noch einmal im Live-Modus. Die Einstellungen gelt
 5. **Steuern / Managed Payments:** erst nach R7 entscheiden.
 6. **Öffentliche Angaben:** Firmenname, Support-Adresse, Links zu AGB und Datenschutz, Text auf dem Kontoauszug.
 
+**Ist-Stand der Sandbox, an der die Website hängt** (16.12.2026, nur gelesen):
+
+- [ ] Webhook ist aktiv, aber `charge.refunded`, `charge.dispute.created` und `charge.dispute.closed` fehlen
+- [ ] Kundenportal ist noch nicht gespeichert (keine Konfiguration), es lässt sich so voraussichtlich nicht öffnen
+
 ### Probelauf in der Sandbox
+
+Skript: `apps/backend/scripts/stripe_sandbox_check.py`. Es braucht eine **eigene, leere Sandbox**. In der Sandbox der
+Website bricht es ab, weil die Testkäufe sonst auch beim Produktions-Webhook ankämen. **Noch nicht gelaufen.**
+
+Von Hand:
 
 Kauf mit Testkarte, Buch lesen, voll erstatten, Buch gesperrt. Abo abschließen, im Portal und über `/kuendigen`
 kündigen. Fehlgeschlagene Zahlung mit einer Test-Uhr (Test Clock) auslösen.
