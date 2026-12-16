@@ -22,6 +22,8 @@ interface SubscriptionStatus {
   current_period_end: string | null;
   cancel_at_period_end: boolean;
   is_active: boolean;
+  // Zahlung offen: kein Zugang, aber das Abo läuft weiter
+  payment_due?: boolean;
 }
 
 // Übersetzungsschlüssel je Abo-Plan bzw. Rolle
@@ -156,16 +158,18 @@ export default function ProfilePage() {
                 className="flex flex-col gap-2 rounded-xl p-4"
                 style={{ backgroundColor: "var(--color-surface)" }}
               >
-                {subscription?.is_active ? (
+                {subscription?.is_active || subscription?.payment_due ? (
                   <>
                     <span
                       className="font-semibold"
                       style={{ color: "var(--color-text-primary)" }}
                     >
                       {t(
-                        subscription.status === "trialing"
-                          ? "profile.trialing"
-                          : "profile.active",
+                        subscription.payment_due
+                          ? "profile.paymentDue"
+                          : subscription.status === "trialing"
+                            ? "profile.trialing"
+                            : "profile.active",
                         {
                           plan: t(
                             PLAN_KEYS[subscription.plan ?? ""] ??
@@ -174,24 +178,33 @@ export default function ProfilePage() {
                         },
                       )}
                     </span>
-                    {subscription.current_period_end && (
+                    {subscription.payment_due && (
                       <span
                         className="text-sm"
                         style={{ color: "var(--color-text-secondary)" }}
                       >
-                        {t(
-                          subscription.cancel_at_period_end
-                            ? "profile.canceledUntil"
-                            : "profile.renewsOn",
-                          {
-                            date: formatDate(
-                              subscription.current_period_end,
-                              lang,
-                            ),
-                          },
-                        )}
+                        {t("profile.paymentDueText")}
                       </span>
                     )}
+                    {subscription.is_active &&
+                      subscription.current_period_end && (
+                        <span
+                          className="text-sm"
+                          style={{ color: "var(--color-text-secondary)" }}
+                        >
+                          {t(
+                            subscription.cancel_at_period_end
+                              ? "profile.canceledUntil"
+                              : "profile.renewsOn",
+                            {
+                              date: formatDate(
+                                subscription.current_period_end,
+                                lang,
+                              ),
+                            },
+                          )}
+                        </span>
+                      )}
                     <button
                       type="button"
                       onClick={() => void openPortal()}

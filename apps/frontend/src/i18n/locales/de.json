@@ -224,6 +224,8 @@
     "active": "{{plan}} aktiv",
     "canceledUntil": "Gekündigt — läuft bis {{date}}",
     "renewsOn": "Verlängert sich am {{date}}",
+    "paymentDue": "{{plan}}: Zahlung offen",
+    "paymentDueText": "Die letzte Abbuchung hat nicht geklappt. Prüfe dein Zahlungsmittel, dann kannst du wieder alle Bücher lesen.",
     "manage": "Abo verwalten",
     "opening": "Öffne Abo-Verwaltung …",
     "portalError": "Die Abo-Verwaltung ist gerade nicht erreichbar.",

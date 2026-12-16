@@ -221,6 +221,12 @@ export default function BookDetailPage() {
         );
         return;
       }
+      if (res.status === 409) {
+        // Schon gekauft (z. B. im zweiten Tab) — Seite zeigt gleich „Lesen“
+        setPurchasing(false);
+        setReloadKey((k) => k + 1);
+        return;
+      }
       if (!res.ok) {
         setPurchaseError(t("bookDetail.buyUnavailable"));
         setPurchasing(false);

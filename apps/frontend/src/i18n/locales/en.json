@@ -224,6 +224,8 @@
     "active": "{{plan}} active",
     "canceledUntil": "Cancelled – active until {{date}}",
     "renewsOn": "Renews on {{date}}",
+    "paymentDue": "{{plan}}: payment due",
+    "paymentDueText": "The last payment didn’t go through. Check your payment method to read every book again.",
     "manage": "Manage subscription",
     "opening": "Opening subscription settings…",
     "portalError": "Subscription settings aren’t available right now.",

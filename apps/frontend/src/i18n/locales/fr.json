@@ -225,6 +225,8 @@
     "active": "{{plan}} actif",
     "canceledUntil": "Résilié – actif jusqu’au {{date}}",
     "renewsOn": "Renouvellement le {{date}}",
+    "paymentDue": "{{plan}} : paiement en attente",
+    "paymentDueText": "Le dernier paiement n’a pas abouti. Vérifiez votre moyen de paiement pour relire tous les livres.",
     "manage": "Gérer l’abonnement",
     "opening": "Ouverture de la gestion de l’abonnement…",
     "portalError": "La gestion de l’abonnement est momentanément indisponible.",
