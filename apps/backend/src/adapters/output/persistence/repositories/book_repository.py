@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy import exists, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -117,25 +119,61 @@ class SqlBookRepository(IBookRepository):
                 exists().where(
                     BookPurchaseModel.book_id == book_id,
                     BookPurchaseModel.user_id == user_id,
+                    BookPurchaseModel.revoked_at.is_(None),
                 )
             )
         )
         return bool(result.scalar())
 
-    async def record_purchase(self, purchase: BookPurchase) -> None:
-        self._session.add(
-            BookPurchaseModel(
-                id=purchase.id,
-                user_id=purchase.user_id,
-                book_id=purchase.book_id,
-                purchase_type=purchase.purchase_type.value,
-                amount=purchase.amount,
-                currency=purchase.currency,
-                stripe_payment_intent_id=purchase.stripe_payment_intent_id,
-                created_at=purchase.created_at,
+    async def record_purchase(self, purchase: BookPurchase) -> bool:
+        intent = purchase.stripe_payment_intent_id or None
+        if intent and await self._has_payment(intent):
+            return False
+        try:
+            # Savepoint: verliert dieser Webhook das Rennen gegen einen
+            # gleichzeitigen, bleibt die übrige Transaktion nutzbar
+            async with self._session.begin_nested():
+                self._session.add(
+                    BookPurchaseModel(
+                        id=purchase.id,
+                        user_id=purchase.user_id,
+                        book_id=purchase.book_id,
+                        purchase_type=purchase.purchase_type.value,
+                        amount=purchase.amount,
+                        currency=purchase.currency,
+                        stripe_payment_intent_id=intent,
+                        revoked_at=purchase.revoked_at,
+                        created_at=purchase.created_at,
+                    )
+                )
+        except IntegrityError:
+            # Nur die doppelte Zahlung ist harmlos — alles andere ist ein Fehler
+            if intent and await self._has_payment(intent):
+                return False
+            raise
+        return True
+
+    async def set_purchase_revoked(self, payment_intent_id: str, *, revoked: bool) -> bool:
+        result = await self._session.execute(
+            select(BookPurchaseModel).where(
+                BookPurchaseModel.stripe_payment_intent_id == payment_intent_id
             )
         )
+        model = result.scalar_one_or_none()
+        if model is None:
+            return False
+        if revoked and model.revoked_at is None:
+            model.revoked_at = datetime.now(UTC)
+        elif not revoked:
+            model.revoked_at = None
         await self._session.flush()
+        return True
+
+    async def _has_payment(self, payment_intent_id: str) -> bool:
+        result = await self._session.execute(
+            select(exists().where(BookPurchaseModel.stripe_payment_intent_id == payment_intent_id))
+        )
+        return bool(result.scalar())
 
     def _to_entity(self, model: BookModel, *, with_pages: bool = True) -> Book:
         translations = [

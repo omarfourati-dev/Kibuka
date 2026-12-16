@@ -305,6 +305,7 @@ class TestSubscriptionStatusAndPortal:
             "current_period_end": None,
             "cancel_at_period_end": False,
             "is_active": False,
+            "payment_due": False,
         }
 
     def test_status_with_active_subscription(self) -> None:

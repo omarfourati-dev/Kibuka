@@ -53,13 +53,21 @@ class FakeBookRepo:
     async def is_purchased_by_user(self, book_id: str, user_id: str) -> bool:
         return any(p.book_id == book_id and p.user_id == user_id for p in self.purchases)
 
-    async def record_purchase(self, purchase: BookPurchase) -> None:
+    async def record_purchase(self, purchase: BookPurchase) -> bool:
+        if any(
+            p.stripe_payment_intent_id == purchase.stripe_payment_intent_id for p in self.purchases
+        ):
+            return False
         self.purchases.append(purchase)
+        return True
 
 
 class FakeBillingAdapter:
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
+
+    async def payment_grants_access(self, payment_intent_id: str) -> bool | None:
+        return True
 
     async def create_book_checkout(
         self,

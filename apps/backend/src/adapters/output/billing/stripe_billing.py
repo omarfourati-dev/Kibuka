@@ -21,6 +21,21 @@ def period_end_of(sub: dict[str, Any]) -> datetime | None:
     return datetime.fromtimestamp(int(ts), UTC) if ts else None
 
 
+def plan_of(sub: dict[str, Any]) -> str:
+    """Plan aus dem tatsächlichen Abrechnungsintervall — die Metadaten stammen
+    vom Abschluss und stimmen nach einem Wechsel im Kundenportal nicht mehr."""
+    items = (sub.get("items") or {}).get("data") or []
+    price = (items[0].get("price") or {}) if items else {}
+    interval = (price.get("recurring") or {}).get("interval")
+    if interval in ("month", "year"):
+        return "yearly" if interval == "year" else "monthly"
+    return str((sub.get("metadata") or {}).get("plan") or "monthly")
+
+
+# Geld ist (vorerst) weg; "warning_*" sind nur Rückfragen der Bank
+_DISPUTE_BLOCKS = frozenset({"needs_response", "under_review", "lost"})
+
+
 def _waiver_metadata(withdrawal_waiver_at: str | None) -> dict[str, str]:
     """Nachweis des Widerrufsverzichts (§ 356 Abs. 5 BGB) direkt am Kauf."""
     return {"withdrawal_waiver_at": withdrawal_waiver_at} if withdrawal_waiver_at else {}
@@ -135,6 +150,25 @@ class StripeBillingAdapter(ISubscriptionCanceller):
             return None
         result: dict[str, Any] = sub.to_dict()
         return result
+
+    async def payment_grants_access(self, payment_intent_id: str) -> bool | None:
+        """Maßgeblicher Stand einer Zahlung: bezahlt, nicht voll erstattet, keine
+        laufende oder verlorene Rückbuchung. None, wenn Stripe sie nicht kennt."""
+        try:
+            intent = await stripe.PaymentIntent.retrieve_async(
+                payment_intent_id, expand=["latest_charge"]
+            )
+        except stripe.InvalidRequestError:
+            return None
+        data: dict[str, Any] = intent.to_dict()
+        charge = data.get("latest_charge") or {}
+        if data.get("status") != "succeeded" or charge.get("refunded"):
+            return False
+        if not charge.get("disputed"):
+            return True
+        # "disputed" bleibt auch nach gewonnenem Verfahren gesetzt
+        disputes = await stripe.Dispute.list_async(payment_intent=payment_intent_id)
+        return not any(d.status in _DISPUTE_BLOCKS for d in disputes.data)
 
     async def cancel_at_period_end(self, stripe_subscription_id: str) -> datetime | None:
         """Ordentliche Kündigung: Zugang bleibt bis zum Ende der bezahlten Laufzeit."""

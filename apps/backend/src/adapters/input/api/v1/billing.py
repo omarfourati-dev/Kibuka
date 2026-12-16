@@ -12,7 +12,11 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.adapters.input.api.dependencies import get_current_user, get_user_repository
-from src.adapters.output.billing.stripe_billing import StripeBillingAdapter, period_end_of
+from src.adapters.output.billing.stripe_billing import (
+    StripeBillingAdapter,
+    period_end_of,
+    plan_of,
+)
 from src.adapters.output.persistence.repositories.book_repository import SqlBookRepository
 from src.adapters.output.persistence.repositories.book_subscription_repository import (
     SqlBookSubscriptionRepository,
@@ -90,6 +94,8 @@ class SubscriptionStatusResponse(BaseModel):
     current_period_end: datetime | None = None
     cancel_at_period_end: bool = False
     is_active: bool = False
+    # Zahlung offen: kein Zugang, aber der Vertrag läuft — Kunde muss ins Portal
+    payment_due: bool = False
 
 
 _SUBSCRIPTION_EVENTS = (
@@ -97,6 +103,21 @@ _SUBSCRIPTION_EVENTS = (
     "customer.subscription.updated",
     "customer.subscription.deleted",
 )
+
+
+# Alles, was den Zugang zu einem Einzelkauf ändern kann
+_PAYMENT_EVENTS = (
+    "charge.refunded",
+    "charge.dispute.created",
+    "charge.dispute.closed",
+)
+
+
+def _event_object(event: Any) -> dict[str, Any]:
+    """Echte Events liefern ein StripeObject, KEIN dict — .get() darauf wirft
+    AttributeError ("'get' is a dict method"). Live-Bug 22.10."""
+    raw = event["data"]["object"]
+    return raw.to_dict() if hasattr(raw, "to_dict") else dict(raw)
 
 
 def _plan_terms(plan: str) -> tuple[int, str]:
@@ -132,7 +153,7 @@ async def _apply_subscription_event(
         BookSubscription(
             id=str(uuid.uuid4()),
             user_id=user_id,
-            plan=metadata.get("plan") or "monthly",
+            plan=plan_of(sub),
             status=status_value,
             stripe_subscription_id=str(stripe_id),
             stripe_customer_id=str(sub.get("customer") or "") or None,
@@ -141,6 +162,57 @@ async def _apply_subscription_event(
         )
     )
     logger.info("Subscription %s for user %s is now %s", stripe_id, user_id, status_value)
+
+
+async def _apply_book_payment(
+    session_obj: dict[str, Any], repo: IBookRepository, billing: StripeBillingAdapter
+) -> None:
+    """Bezahlte Checkout-Session verbuchen."""
+    metadata = session_obj.get("metadata") or {}
+    book_id = metadata.get("book_id")
+    user_id = metadata.get("user_id")
+    if not book_id or not user_id:
+        logger.warning("Paid checkout session without book/user metadata")
+        return
+    intent = str(session_obj.get("payment_intent") or "")
+    already_owned = await repo.is_purchased_by_user(book_id, user_id)
+    if already_owned and not intent:
+        return  # ohne Zahlungs-ID ist nur so erkennbar, dass es eine Wiederholung ist
+    # Die Erstattung kann vor diesem Event eingetroffen sein — Stripes Stand zählt
+    valid = await billing.payment_grants_access(intent) if intent else True
+    recorded = await repo.record_purchase(
+        BookPurchase(
+            id=str(uuid.uuid4()),
+            user_id=user_id,
+            book_id=book_id,
+            purchase_type=PurchaseType.SINGLE,
+            # Betrag aus der Session selbst, nicht aus Metadaten
+            amount=int(session_obj.get("amount_total") or 0) / 100,
+            stripe_payment_intent_id=intent or None,
+            revoked_at=datetime.now(UTC) if valid is False else None,
+        )
+    )
+    if not recorded:
+        return  # Stripe liefert Events mehrfach aus
+    logger.info("Recorded purchase of book %s for user %s", book_id, user_id)
+    if already_owned:
+        logger.error("Book %s paid twice by user %s — refund %s", book_id, user_id, intent)
+
+
+async def _apply_payment_change(
+    payment: dict[str, Any], repo: IBookRepository, billing: StripeBillingAdapter
+) -> None:
+    """Erstattung/Rückbuchung: Zugang nach Stripes aktuellem Stand setzen."""
+    intent = str(payment.get("payment_intent") or "")
+    valid = await billing.payment_grants_access(intent) if intent else None
+    if valid is None:
+        logger.warning("Payment change without a retrievable payment — ignored")
+        return
+    if await repo.set_purchase_revoked(intent, revoked=not valid):
+        logger.info("Payment %s: book access is now %s", intent, valid)
+    else:
+        # Abo-Rechnung oder Kauf noch nicht verbucht (dann greift die Prüfung dort)
+        logger.warning("Payment %s changed, but belongs to no book purchase", intent)
 
 
 @router.post("/checkout/book")
@@ -157,6 +229,8 @@ async def create_book_checkout(
     book = await repo.get_by_id(body.book_id)
     if book is None:
         raise HTTPException(status_code=404, detail="Book not found")
+    if await repo.is_purchased_by_user(book.id, user_id):
+        raise HTTPException(status_code=409, detail="Book already purchased")
 
     title = next(
         (t.title for t in book.translations if t.language.value == "de"),
@@ -188,8 +262,8 @@ async def stripe_webhook(
     billing: Annotated[StripeBillingAdapter, Depends(get_billing_adapter)],
     stripe_signature: Annotated[str | None, Header(alias="stripe-signature")] = None,
 ) -> Any:
-    """Stripe webhook — signature-verified; records book purchases and
-    keeps subscription state in sync."""
+    """Stripe webhook — signature-verified; records book purchases, follows
+    refunds/disputes and keeps subscription state in sync."""
     # Fail closed: ohne konfiguriertes Secret ist keine Verifikation möglich
     if not settings.stripe_webhook_secret:
         raise HTTPException(status_code=404, detail="Feature not available")
@@ -208,10 +282,7 @@ async def stripe_webhook(
         "checkout.session.completed",
         "checkout.session.async_payment_succeeded",
     ):
-        raw = event["data"]["object"]
-        # Echte Events liefern ein StripeObject, KEIN dict — .get() darauf
-        # wirft AttributeError ("'get' is a dict method"). Live-Bug 22.10.
-        session_obj: dict[str, Any] = raw.to_dict() if hasattr(raw, "to_dict") else dict(raw)
+        session_obj = _event_object(event)
         # Zugriff nur bei bestätigter Zahlung — "completed" kann unpaid sein
         # (verzögerte Zahlarten), dann folgt später async_payment_succeeded
         if session_obj.get("mode") == "subscription":
@@ -220,35 +291,13 @@ async def stripe_webhook(
         if session_obj.get("payment_status") != "paid":
             logger.info("Checkout session not paid yet — no grant")
             return {"received": True}
-        metadata = session_obj.get("metadata") or {}
-        book_id = metadata.get("book_id")
-        user_id = metadata.get("user_id")
-        if book_id and user_id:
-            # Idempotent: Stripe liefert Events mehrfach aus
-            if not await repo.is_purchased_by_user(book_id, user_id):
-                # Betrag aus der Session selbst, nicht aus Metadaten
-                amount_cents = int(session_obj.get("amount_total") or 0)
-                await repo.record_purchase(
-                    BookPurchase(
-                        id=str(uuid.uuid4()),
-                        user_id=user_id,
-                        book_id=book_id,
-                        purchase_type=PurchaseType.SINGLE,
-                        amount=amount_cents / 100,
-                        stripe_payment_intent_id=str(session_obj.get("payment_intent") or ""),
-                    )
-                )
-                logger.info("Recorded purchase of book %s for user %s", book_id, user_id)
-        else:
-            logger.warning("Paid checkout session without book/user metadata")
+        await _apply_book_payment(session_obj, repo, billing)
+
+    elif event["type"] in _PAYMENT_EVENTS:
+        await _apply_payment_change(_event_object(event), repo, billing)
 
     elif event["type"] in _SUBSCRIPTION_EVENTS:
-        raw_sub = event["data"]["object"]
-        # Kein .get() direkt auf dem StripeObject (crasht) — erst nach dict
-        event_sub: dict[str, Any] = (
-            raw_sub.to_dict() if hasattr(raw_sub, "to_dict") else dict(raw_sub)
-        )
-        stripe_id = event_sub.get("id")
+        stripe_id = _event_object(event).get("id")
         # Events können verspätet/doppelt/in falscher Reihenfolge kommen —
         # deshalb den maßgeblichen Stand bei Stripe nachschlagen statt dem
         # Event-Inhalt zu glauben (Security-Review 22.10.)
@@ -274,7 +323,20 @@ async def create_subscription_checkout(
     waiver_at = _require_withdrawal_waiver(body.withdrawal_waiver)
 
     current = await subs.get_current_for_user(user_id)
-    if current is not None and current.is_active:
+    if (
+        current is not None
+        and current.stripe_subscription_id
+        and current.is_billable
+        and not current.is_active
+    ):
+        # Lokal offen oder abgelaufen — vielleicht ging nur ein Webhook verloren
+        truth = await billing.retrieve_subscription(current.stripe_subscription_id)
+        if truth is not None:
+            await _apply_subscription_event(truth, "customer.subscription.updated", subs)
+            current = await subs.get_current_for_user(user_id)
+    if current is not None and (current.is_active or current.is_payment_due):
+        # Bei offener Zahlung bucht Stripe das alte Abo weiter ab — ein zweites
+        # würde doppelt kosten. Der Kunde ändert die Zahlung im Kundenportal.
         raise HTTPException(status_code=409, detail="Subscription already active")
     # Testphase nur beim allerersten Abo (Security-Review 22.10.) —
     # wiederkehrende Kunden laufen über ihre bestehende Stripe-Kunden-ID
@@ -328,6 +390,7 @@ async def get_my_subscription(
         current_period_end=sub.current_period_end,
         cancel_at_period_end=sub.cancel_at_period_end,
         is_active=sub.is_active,
+        payment_due=sub.is_payment_due,
     )
 
 

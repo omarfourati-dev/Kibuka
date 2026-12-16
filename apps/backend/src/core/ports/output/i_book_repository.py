@@ -31,7 +31,13 @@ class IBookRepository(ABC):
     async def set_daily_book(self, book_id: str) -> None: ...
 
     @abstractmethod
-    async def is_purchased_by_user(self, book_id: str, user_id: str) -> bool: ...
+    async def is_purchased_by_user(self, book_id: str, user_id: str) -> bool:
+        """Gültiger Kauf vorhanden? Erstattete Käufe zählen nicht."""
 
     @abstractmethod
-    async def record_purchase(self, purchase: BookPurchase) -> None: ...
+    async def record_purchase(self, purchase: BookPurchase) -> bool:
+        """False, wenn diese Stripe-Zahlung schon verbucht ist."""
+
+    @abstractmethod
+    async def set_purchase_revoked(self, payment_intent_id: str, *, revoked: bool) -> bool:
+        """Zugang entziehen/zurückgeben. False, wenn zur Zahlung kein Kauf existiert."""

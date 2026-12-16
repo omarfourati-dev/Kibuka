@@ -24,6 +24,27 @@ class BookSubscriptionStatus(StrEnum):
     PAUSED = "paused"
 
 
+# Stripe kann hier weiter abbuchen — der Vertrag besteht, auch ohne Lesezugriff
+_BILLABLE = frozenset(
+    {
+        BookSubscriptionStatus.TRIALING,
+        BookSubscriptionStatus.ACTIVE,
+        BookSubscriptionStatus.PAST_DUE,
+        BookSubscriptionStatus.UNPAID,
+        BookSubscriptionStatus.PAUSED,
+        BookSubscriptionStatus.INCOMPLETE,
+    }
+)
+# Zahlung offen: Kunde muss das Zahlungsmittel ändern, kein neues Abo abschließen
+_PAYMENT_DUE = frozenset(
+    {
+        BookSubscriptionStatus.PAST_DUE,
+        BookSubscriptionStatus.UNPAID,
+        BookSubscriptionStatus.PAUSED,
+    }
+)
+
+
 @dataclass
 class BookPurchase:
     id: str
@@ -33,6 +54,8 @@ class BookPurchase:
     amount: float
     currency: str = "EUR"
     stripe_payment_intent_id: str | None = None
+    # Erstattet oder zurückgebucht: Beleg bleibt, Zugang endet
+    revoked_at: datetime | None = None
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
 
@@ -47,6 +70,15 @@ class BookSubscription:
     current_period_end: datetime | None = None
     cancel_at_period_end: bool = False
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+
+    @property
+    def is_billable(self) -> bool:
+        """Besteht der Vertrag bei Stripe noch? Maßgeblich für jede Kündigung."""
+        return self.status in _BILLABLE
+
+    @property
+    def is_payment_due(self) -> bool:
+        return self.status in _PAYMENT_DUE
 
     @property
     def is_active(self) -> bool:

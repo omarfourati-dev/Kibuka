@@ -58,7 +58,8 @@ class SubmitCancellation:
 
         user = await self._users.get_by_email(email)
         sub = await self._subscriptions.get_current_for_user(user.id) if user else None
-        if user and sub and sub.is_active and sub.stripe_subscription_id:
+        # is_billable statt is_active: auch bei offener Zahlung bucht Stripe weiter
+        if user and sub and sub.is_billable and sub.stripe_subscription_id:
             cancellation.user_id = user.id
             cancellation.stripe_subscription_id = sub.stripe_subscription_id
             if request.kind == CancellationKind.EXTRAORDINARY:

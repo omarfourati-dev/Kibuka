@@ -6,7 +6,6 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
-from .....core.domain.entities.purchase import BookSubscriptionStatus
 from .....core.domain.entities.user import User
 from .....core.ports.output.i_book_subscription_repository import IBookSubscriptionRepository
 from .....core.ports.output.i_subscription_canceller import ISubscriptionCanceller
@@ -17,18 +16,6 @@ from .billing import get_billing_adapter, get_subscription_repository
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/users", tags=["users"])
-
-#: Stripe can still charge (or retry charging) in these states.
-_BILLABLE = frozenset(
-    {
-        BookSubscriptionStatus.TRIALING,
-        BookSubscriptionStatus.ACTIVE,
-        BookSubscriptionStatus.PAST_DUE,
-        BookSubscriptionStatus.UNPAID,
-        BookSubscriptionStatus.PAUSED,
-        BookSubscriptionStatus.INCOMPLETE,
-    }
-)
 
 
 class UserResponse(BaseModel):
@@ -112,7 +99,7 @@ async def delete_me(
     if (
         sub is not None
         and sub.stripe_subscription_id
-        and sub.status in _BILLABLE
+        and sub.is_billable
         and not sub.cancel_at_period_end
     ):
         try:

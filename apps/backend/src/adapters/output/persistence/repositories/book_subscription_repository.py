@@ -12,6 +12,13 @@ from ..models import BookSubscriptionModel
 _ACTIVE = (BookSubscriptionStatus.TRIALING.value, BookSubscriptionStatus.ACTIVE.value)
 
 
+def _relevance(sub: BookSubscription) -> int:
+    """Laufende Abos zuerst, dann solche, die noch Geld kosten können."""
+    if sub.status.value in _ACTIVE:
+        return 0
+    return 1 if sub.is_billable else 2
+
+
 class SqlBookSubscriptionRepository(IBookSubscriptionRepository):
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
@@ -22,10 +29,9 @@ class SqlBookSubscriptionRepository(IBookSubscriptionRepository):
             .where(BookSubscriptionModel.user_id == user_id)
             .order_by(BookSubscriptionModel.created_at.desc())
         )
-        models = list(result.scalars().all())
-        active = [m for m in models if m.status in _ACTIVE]
-        candidates = active or models
-        return self._to_entity(candidates[0]) if candidates else None
+        subs = [self._to_entity(m) for m in result.scalars().all()]
+        # min() ist stabil: bei gleichem Rang gewinnt das jüngste Abo
+        return min(subs, key=_relevance, default=None)
 
     async def get_by_stripe_id(self, stripe_subscription_id: str) -> BookSubscription | None:
         model = await self._get_model(stripe_subscription_id)

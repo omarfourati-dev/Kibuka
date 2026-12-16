@@ -338,7 +338,11 @@ class BookPurchaseModel(Base):
         sa.String(36), sa.ForeignKey("books.id"), nullable=False, index=True
     )
     purchase_type: Mapped[str] = mapped_column(sa.String(20), nullable=False)
-    stripe_payment_intent_id: Mapped[str | None] = mapped_column(sa.String(255), nullable=True)
+    # unique: eine Zahlung = höchstens ein Kauf, auch bei gleichzeitigen Webhooks
+    stripe_payment_intent_id: Mapped[str | None] = mapped_column(
+        sa.String(255), unique=True, nullable=True
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True), nullable=True)
     amount: Mapped[float] = mapped_column(sa.Numeric(8, 2), nullable=False)
     currency: Mapped[str] = mapped_column(sa.String(3), nullable=False, default="EUR")
     created_at: Mapped[datetime] = mapped_column(

@@ -14,11 +14,12 @@ import uuid
 import stripe
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from src.adapters.output.billing.stripe_billing import StripeBillingAdapter
 from src.adapters.output.persistence.repositories.book_repository import SqlBookRepository
 from src.core.domain.entities.purchase import BookPurchase, PurchaseType
 from src.infrastructure.config import settings
 
-stripe.api_key = settings.stripe_secret_key
+billing = StripeBillingAdapter(settings.stripe_secret_key, settings.stripe_webhook_secret)
 
 
 async def main() -> None:
@@ -36,18 +37,24 @@ async def main() -> None:
             book_id, user_id = meta.get("book_id"), meta.get("user_id")
             if not book_id or not user_id:
                 continue
+            intent = str(d.get("payment_intent") or "")
             if await repo.is_purchased_by_user(book_id, user_id):
                 continue
-            await repo.record_purchase(
+            # payment_status bleibt auch nach einer Erstattung "paid"
+            if intent and await billing.payment_grants_access(intent) is False:
+                continue
+            recorded = await repo.record_purchase(
                 BookPurchase(
                     id=str(uuid.uuid4()),
                     user_id=user_id,
                     book_id=book_id,
                     purchase_type=PurchaseType.SINGLE,
                     amount=int(d.get("amount_total") or 0) / 100,
-                    stripe_payment_intent_id=str(d.get("payment_intent") or ""),
+                    stripe_payment_intent_id=intent or None,
                 )
             )
+            if not recorded:
+                continue
             granted += 1
             print("NACHGEBUCHT:", book_id, "fuer User", user_id)
         await db.commit()
