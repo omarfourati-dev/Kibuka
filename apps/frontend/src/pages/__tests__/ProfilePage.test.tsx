@@ -89,6 +89,28 @@ describe("ProfilePage", () => {
     expect(screen.getByText("omar@example.com")).toBeInTheDocument();
   });
 
+  it("leads a subscriber with an open payment to the customer portal", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        subscriptionResponse({
+          ...NO_SUB,
+          status: "past_due",
+          plan: "monthly",
+          payment_due: true,
+        }),
+      ),
+    );
+    useAuthStore.setState(SIGNED_IN);
+    renderProfile();
+
+    expect(await screen.findByText(/zahlung offen/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /abo verwalten/i }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Kein Abo")).not.toBeInTheDocument();
+  });
+
   it("logout also tells the server to drop the refresh cookie", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true } as Response);
     vi.stubGlobal("fetch", fetchMock);

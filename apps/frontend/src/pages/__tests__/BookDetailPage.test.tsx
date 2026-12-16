@@ -340,6 +340,34 @@ describe("BookDetailPage", () => {
     });
   });
 
+  it("shows the book as owned when the server says it was already bought", async () => {
+    let checkedOut = false;
+    vi.mocked(fetch).mockImplementation((url) => {
+      if (String(url).includes("/billing/checkout/book")) {
+        checkedOut = true;
+        return Promise.resolve({ ok: false, status: 409 } as Response);
+      }
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ ...mockBook, is_purchased: checkedOut }),
+      } as Response);
+    });
+
+    renderBookDetailPage();
+    const buyButton = await screen.findByRole("button", {
+      name: /kaufen|buy|€/i,
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: /widerrufsrecht/i }));
+    fireEvent.click(buyButton);
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: /kaufen|buy|€/i }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/nicht verfügbar/i)).not.toBeInTheDocument();
+  });
+
   it("does not start checkout before the withdrawal waiver is ticked", async () => {
     vi.mocked(fetch).mockResolvedValue({
       ok: true,
