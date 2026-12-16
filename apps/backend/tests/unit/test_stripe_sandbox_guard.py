@@ -48,3 +48,26 @@ def test_refuses_a_sandbox_that_is_wired_to_a_server() -> None:
     refuse_foreign_webhooks([("https://example.com/hook", "disabled")])
     with pytest.raises(SandboxRefused):
         refuse_foreign_webhooks([("https://kibuka.example/hook", "enabled")])
+
+
+def test_ignores_spaces_around_the_key(tmp_path: Path) -> None:
+    store = _file(tmp_path, {"stripe_test": {"secret_key": " sk_test_abc\n"}})
+    assert load_test_key(store) == "sk_test_abc"
+
+
+@pytest.mark.parametrize(
+    ("key", "kind"),
+    [
+        ("sk_live_geheim", "LIVE"),
+        ("rk_live_geheim", "LIVE"),
+        ("pk_live_geheim", "veröffentlichbar"),
+        ("pk_test_geheim", "veröffentlichbar"),
+        ("rk_test_geheim", "eingeschränkt"),
+        ("whsec_geheim", "Webhook"),
+        ("geheim", "unbekannt"),
+    ],
+)
+def test_says_which_kind_of_key_was_stored(tmp_path: Path, key: str, kind: str) -> None:
+    with pytest.raises(SandboxRefused, match=kind) as refused:
+        load_test_key(_file(tmp_path, {"stripe_test": {"secret_key": key}}))
+    assert "geheim" not in str(refused.value)
