@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -66,7 +67,12 @@ class TestRegister:
 
         response = client.post(
             "/api/v1/auth/register",
-            json={"email": "omar@example.com", "name": "Omar", "password": "s3cret-pass"},
+            json={
+                "email": "omar@example.com",
+                "name": "Omar",
+                "password": "s3cret-pass",
+                "confirms_adult": True,
+            },
         )
 
         assert response.status_code == 201
@@ -80,17 +86,38 @@ class TestRegister:
 
         client.post(
             "/api/v1/auth/register",
-            json={"email": "omar@example.com", "name": "Omar", "password": "s3cret-pass"},
+            json={
+                "email": "omar@example.com",
+                "name": "Omar",
+                "password": "s3cret-pass",
+                "confirms_adult": True,
+            },
         )
 
         user = next(iter(repo.users.values()))
         assert user.hashed_password is not None
         assert "s3cret-pass" not in user.hashed_password
 
+    @pytest.mark.parametrize("extra", [{}, {"confirms_adult": False}])
+    def test_register_requires_confirmation_of_full_age(self, extra: dict[str, bool]) -> None:
+        """Konten sind für Eltern — Kinder bekommen nur ein Profil darin."""
+        repo = FakeUserRepository()
+        response = _make_client(repo).post(
+            "/api/v1/auth/register",
+            json={"email": "kid@example.com", "name": "Kid", "password": "geheim-123", **extra},
+        )
+        assert response.status_code == 422
+        assert repo.users == {}
+
     def test_register_rejects_duplicate_email(self) -> None:
         repo = FakeUserRepository()
         client = _make_client(repo)
-        payload = {"email": "omar@example.com", "name": "Omar", "password": "s3cret-pass"}
+        payload = {
+            "email": "omar@example.com",
+            "name": "Omar",
+            "password": "s3cret-pass",
+            "confirms_adult": True,
+        }
 
         client.post("/api/v1/auth/register", json=payload)
         response = client.post("/api/v1/auth/register", json=payload)
@@ -102,7 +129,12 @@ class TestLogin:
     def _register(self, client: TestClient) -> None:
         client.post(
             "/api/v1/auth/register",
-            json={"email": "omar@example.com", "name": "Omar", "password": "s3cret-pass"},
+            json={
+                "email": "omar@example.com",
+                "name": "Omar",
+                "password": "s3cret-pass",
+                "confirms_adult": True,
+            },
         )
 
     def test_login_with_correct_credentials_returns_token(self) -> None:
@@ -112,7 +144,7 @@ class TestLogin:
 
         response = client.post(
             "/api/v1/auth/login",
-            json={"email": "omar@example.com", "password": "s3cret-pass"},
+            json={"email": "omar@example.com", "password": "s3cret-pass", "confirms_adult": True},
         )
 
         assert response.status_code == 200
@@ -125,7 +157,7 @@ class TestLogin:
 
         response = client.post(
             "/api/v1/auth/login",
-            json={"email": "omar@example.com", "password": "s3cret-pass"},
+            json={"email": "omar@example.com", "password": "s3cret-pass", "confirms_adult": True},
         )
 
         user = response.json()["user"]
@@ -166,7 +198,7 @@ class TestLogin:
 
         response = client.post(
             "/api/v1/auth/login",
-            json={"email": "omar@example.com", "password": "s3cret-pass"},
+            json={"email": "omar@example.com", "password": "s3cret-pass", "confirms_adult": True},
         )
 
         assert response.status_code == 401
@@ -180,7 +212,7 @@ class TestLogin:
 
         response = client.post(
             "/api/v1/auth/login",
-            json={"email": "omar@example.com", "password": "s3cret-pass"},
+            json={"email": "omar@example.com", "password": "s3cret-pass", "confirms_adult": True},
         )
 
         assert response.status_code == 401
@@ -194,7 +226,12 @@ class TestLogin:
 def _registered(client: TestClient) -> None:
     client.post(
         "/api/v1/auth/register",
-        json={"email": "omar@example.com", "name": "Omar", "password": "s3cret-pass"},
+        json={
+            "email": "omar@example.com",
+            "name": "Omar",
+            "password": "s3cret-pass",
+            "confirms_adult": True,
+        },
     )
 
 
@@ -205,7 +242,7 @@ class TestRefreshFlow:
 
         response = client.post(
             "/api/v1/auth/login",
-            json={"email": "omar@example.com", "password": "s3cret-pass"},
+            json={"email": "omar@example.com", "password": "s3cret-pass", "confirms_adult": True},
         )
 
         cookie = response.headers.get("set-cookie", "")
@@ -305,7 +342,12 @@ class TestRefreshCookieSecurity:
 
         response = client.post(
             "/api/v1/auth/register",
-            json={"email": "omar@example.com", "name": "Omar", "password": "s3cret-pass"},
+            json={
+                "email": "omar@example.com",
+                "name": "Omar",
+                "password": "s3cret-pass",
+                "confirms_adult": True,
+            },
         )
 
         assert "Secure" in response.headers.get("set-cookie", "")

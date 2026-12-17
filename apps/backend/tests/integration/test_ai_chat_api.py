@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError
 
+from src.adapters.input.api.dependencies import get_user_repository
 from src.adapters.input.api.v1.ai import (
     MAX_COMPLETION_TOKENS,
     MAX_CONCURRENT_STREAMS_PER_USER,
@@ -24,6 +25,7 @@ from src.adapters.input.api.v1.ai import (
 )
 from src.adapters.input.api.v1.ai import router as ai_router
 from src.core.domain.entities.ai_usage import AIUsage
+from src.core.domain.entities.user import User, UserRole, UserStatus
 from src.infrastructure.config import settings
 from src.infrastructure.security import create_access_token
 
@@ -86,10 +88,25 @@ class FakeUsageRepository:
         return self._daily_cost_usd
 
 
+class OneUserRepository:
+    def __init__(self, role: UserRole) -> None:
+        self.role = role
+
+    async def get_by_id(self, user_id: str) -> User:
+        return User(
+            id=user_id,
+            email="a@example.com",
+            name="A",
+            role=self.role,
+            status=UserStatus.ACTIVE,
+        )
+
+
 def _make_client(
     fake: FakeAIClient,
     authenticated: bool = True,
     usage_repo: FakeUsageRepository | None = None,
+    role: UserRole = UserRole.ADMIN,
 ) -> TestClient:
     app = FastAPI()
     app.include_router(ai_router, prefix="/api/v1")
@@ -97,6 +114,7 @@ def _make_client(
     app.dependency_overrides[get_ai_usage_repository] = lambda: (
         usage_repo if usage_repo is not None else FakeUsageRepository()
     )
+    app.dependency_overrides[get_user_repository] = lambda: OneUserRepository(role)
     if authenticated:
         app.dependency_overrides[get_current_user] = lambda: "user-1"
     return TestClient(app)
@@ -165,6 +183,28 @@ class TestChatEndpoint:
 
         assert response.status_code == 401
         assert fake.calls == []
+
+    def test_chat_is_closed_for_normal_accounts(self) -> None:
+        """Der Chat ist nicht moderiert und kostet Geld — auf einer Seite für
+        Kinder gehört er nur Admins."""
+        fake = FakeAIClient(deltas=["nie gesendet"])
+        client = _make_client(fake, role=UserRole.MEMBER)
+
+        response = client.post("/api/v1/ai/chat", json={"message": "Hallo", "space_id": "space-1"})
+
+        assert response.status_code == 403
+        assert fake.calls == []
+
+    def test_rag_documents_and_agents_are_closed_for_normal_accounts(self) -> None:
+        client = _make_client(FakeAIClient(deltas=[]), role=UserRole.MEMBER)
+        base = "/api/v1/ai"
+        codes = [
+            client.post(f"{base}/rag", json={"query": "q", "space_id": "s"}).status_code,
+            client.get(f"{base}/documents?space_id=s").status_code,
+            client.post(f"{base}/agents/run", json={"task": "t", "space_id": "s"}).status_code,
+            client.get(f"{base}/agents/r1").status_code,
+        ]
+        assert codes == [403, 403, 403, 403]
 
     def test_chat_rejects_model_outside_allowlist(self) -> None:
         """Client-controlled model ids must be checked against a server-side

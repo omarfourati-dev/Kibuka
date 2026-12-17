@@ -65,7 +65,12 @@ def test_register_is_throttled() -> None:
     codes = [
         client.post(
             "/api/v1/auth/register",
-            json={"email": f"u{i}@example.com", "name": "U", "password": "sicheres-passwort-1"},
+            json={
+                "email": f"u{i}@example.com",
+                "name": "U",
+                "password": "sicheres-passwort-1",
+                "confirms_adult": True,
+            },
         ).status_code
         for i in range(REGISTRATIONS_PER_WINDOW + 1)
     ]

@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from src.adapters.input.api.dependencies import get_current_user, get_user_repository
 from src.adapters.input.api.v1.billing import get_billing_adapter, get_subscription_repository
+from src.adapters.input.api.v1.users import get_personal_data_repository
 from src.adapters.input.api.v1.users import router as users_router
 from src.core.domain.entities.purchase import BookSubscription, BookSubscriptionStatus
 from src.core.domain.entities.user import User, UserRole, UserStatus
@@ -72,6 +73,17 @@ class FakeCanceller:
         return None
 
 
+class FakePersonalData:
+    def __init__(self) -> None:
+        self.erased: list[str] = []
+
+    async def erase(self, user_id: str) -> None:
+        self.erased.append(user_id)
+
+    async def export(self, user_id: str) -> dict[str, list[dict[str, object]]]:
+        return {"child_profiles": [{"name": "Mia", "owner": user_id}]}
+
+
 def _active_sub(**overrides: object) -> BookSubscription:
     data: dict[str, object] = {
         "id": "sub-row-1",
@@ -90,15 +102,18 @@ def _build_client(
     authenticated: bool = True,
     subs: FakeSubscriptionRepo | None = None,
     canceller: FakeCanceller | None = None,
+    personal: FakePersonalData | None = None,
 ) -> tuple[TestClient, FakeUserRepo]:
     repo = repo or FakeUserRepo()
     subs = subs or FakeSubscriptionRepo()
     canceller = canceller or FakeCanceller()
+    personal = personal or FakePersonalData()
     app = FastAPI()
     app.include_router(users_router, prefix="/api/v1")
     app.dependency_overrides[get_user_repository] = lambda: repo
     app.dependency_overrides[get_subscription_repository] = lambda: subs
     app.dependency_overrides[get_billing_adapter] = lambda: canceller
+    app.dependency_overrides[get_personal_data_repository] = lambda: personal
     if authenticated:
         app.dependency_overrides[get_current_user] = lambda: USER_ID
     return TestClient(app, raise_server_exceptions=False), repo
@@ -152,6 +167,22 @@ class TestDeleteMe:
         assert response.status_code == 204
         assert USER_ID in repo.anonymized
         assert USER_ID in repo.deleted
+
+    def test_erases_child_profiles_chats_and_the_rest(self) -> None:
+        personal = FakePersonalData()
+        client, _ = _build_client(personal=personal)
+        assert client.delete("/api/v1/users/me").status_code == 204
+        assert personal.erased == [USER_ID]
+
+    def test_keeps_personal_data_when_the_account_stays(self) -> None:
+        personal = FakePersonalData()
+        client, _ = _build_client(
+            subs=FakeSubscriptionRepo(_active_sub()),
+            canceller=FakeCanceller(fail=True),
+            personal=personal,
+        )
+        assert client.delete("/api/v1/users/me").status_code == 502
+        assert personal.erased == []
 
     def test_cancels_active_stripe_subscription_before_deleting(self) -> None:
         """Vorher lief die Abbuchung nach dem Löschen weiter — und weil das
@@ -210,3 +241,8 @@ class TestExportMe:
         data = response.json()
         assert data["user"]["email"] == "omar@example.com"
         assert data["user"]["id"] == USER_ID
+
+    def test_exports_child_profiles_too(self) -> None:
+        client, _ = _build_client()
+        data = client.get("/api/v1/users/me/export").json()
+        assert data["child_profiles"] == [{"name": "Mia", "owner": USER_ID}]

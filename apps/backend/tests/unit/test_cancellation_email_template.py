@@ -32,6 +32,8 @@ def test_confirmation_names_receipt_time_reference_and_end_date() -> None:
     html = _render()
     assert "11111111-2222-3333-4444-555555555555" in html
     assert "22.10.2026 um 18:30:05" in html
+    assert "deutscher Zeit" in html
+    assert "UTC" not in html
     assert "Ordentliche Kündigung" in html
     assert "22.11.2026" in html
 

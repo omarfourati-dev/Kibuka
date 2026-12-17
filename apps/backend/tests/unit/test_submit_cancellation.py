@@ -317,3 +317,15 @@ async def test_missed_renewal_event_does_not_block_the_cancellation() -> None:
 
     assert canceller.calls == ["sub_123"]
     assert result.outcome == CancellationOutcome.SCHEDULED
+
+
+@pytest.mark.asyncio
+async def test_confirmation_uses_german_time() -> None:
+    """Das Zugangsdatum zählt nach deutscher Zeit — UTC kann der Vortag sein."""
+    use_case, _, _, email = _use_case()
+
+    await use_case.execute(_request())
+
+    ctx = email.sent[0]["context"]
+    assert str(ctx["received_at"].tzinfo) == "Europe/Berlin"
+    assert str(ctx["effective_at"].tzinfo) == "Europe/Berlin"
