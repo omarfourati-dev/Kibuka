@@ -326,12 +326,20 @@
   },
   "adminBooks": {
     "title": "Books",
-    "intro": "Check reports and take failed books offline.",
+    "intro": "Approve drafts, check reports and take failed books offline.",
     "empty": "No books published yet.",
     "failed": "That did not work. Please try again.",
     "dismiss": "Reports checked",
     "withdraw": "Withdraw",
     "withdrawFinal": "Really withdraw",
-    "withdrawHint": "The book disappears for everyone, including buyers. Anyone who bought it is entitled to a refund or a replacement."
+    "withdrawHint": "The book disappears for everyone, including buyers. Anyone who bought it is entitled to a refund or a replacement.",
+    "waiting": "Waiting for your approval",
+    "waitingHint": "Read each book in every language. It only becomes the book of the day once you approve it. While three books are waiting, no new ones are created.",
+    "read": "Read the book",
+    "approve": "Approve",
+    "discard": "Discard",
+    "discardFinal": "Really discard",
+    "cover": "Title",
+    "page": "Page {{number}}"
   }
 }

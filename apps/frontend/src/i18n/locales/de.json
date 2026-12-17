@@ -326,12 +326,20 @@
   },
   "adminBooks": {
     "title": "Bücher",
-    "intro": "Meldungen prüfen und misslungene Bücher offline nehmen.",
+    "intro": "Entwürfe freigeben, Meldungen prüfen und misslungene Bücher offline nehmen.",
     "empty": "Noch keine Bücher veröffentlicht.",
     "failed": "Das hat nicht geklappt. Bitte versuche es noch einmal.",
     "dismiss": "Meldungen erledigt",
     "withdraw": "Zurückziehen",
     "withdrawFinal": "Wirklich zurückziehen",
-    "withdrawHint": "Das Buch verschwindet für alle, auch für Käufer. Wer es gekauft hat, hat Anspruch auf sein Geld oder ein Ersatzbuch."
+    "withdrawHint": "Das Buch verschwindet für alle, auch für Käufer. Wer es gekauft hat, hat Anspruch auf sein Geld oder ein Ersatzbuch.",
+    "waiting": "Wartet auf deine Freigabe",
+    "waitingHint": "Lies jedes Buch in allen Sprachen. Erst mit deiner Freigabe wird es zum Buch des Tages. Warten drei Bücher, entstehen keine neuen.",
+    "read": "Buch lesen",
+    "approve": "Freigeben",
+    "discard": "Verwerfen",
+    "discardFinal": "Wirklich verwerfen",
+    "cover": "Titel",
+    "page": "Seite {{number}}"
   }
 }

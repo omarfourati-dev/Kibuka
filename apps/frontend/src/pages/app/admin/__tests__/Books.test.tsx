@@ -87,6 +87,11 @@ function renderBooks() {
 const row = async (title: string) =>
   (await screen.findByText(title)).closest("li") as HTMLElement;
 
+const draftRow = async (title: string) =>
+  (await screen.findByRole("heading", { name: title })).closest(
+    "li",
+  ) as HTMLElement;
+
 describe("Admin – Bücher", () => {
   beforeEach(() => vi.stubGlobal("fetch", vi.fn()));
   afterEach(() => vi.unstubAllGlobals());
@@ -129,7 +134,7 @@ describe("Admin – Bücher", () => {
     expect(
       await screen.findByRole("heading", { name: "Wartet auf deine Freigabe" }),
     ).toBeInTheDocument();
-    const draft = within(await row("Die Maus"));
+    const draft = within(await draftRow("Die Maus"));
     expect(draft.getByText("Die Maus lacht.")).toBeInTheDocument();
     const french = draft.getByText("La souris rit.");
     expect(french.closest("[lang]")).toHaveAttribute("lang", "fr");
@@ -138,7 +143,7 @@ describe("Admin – Bücher", () => {
   it("publishes a waiting book", async () => {
     mockApi(() => Response.json(BOOKS), [DRAFT]);
     renderBooks();
-    const draft = within(await row("Die Maus"));
+    const draft = within(await draftRow("Die Maus"));
     fireEvent.click(draft.getByRole("button", { name: "Freigeben" }));
     await waitFor(() =>
       expect(writes()).toEqual(["POST /api/v1/admin/books/neu/approve"]),
@@ -148,7 +153,7 @@ describe("Admin – Bücher", () => {
   it("discards a waiting book only after a second confirmation", async () => {
     mockApi(() => Response.json(BOOKS), [DRAFT]);
     renderBooks();
-    const draft = within(await row("Die Maus"));
+    const draft = within(await draftRow("Die Maus"));
     fireEvent.click(draft.getByRole("button", { name: "Verwerfen" }));
     expect(writes()).toEqual([]);
     fireEvent.click(draft.getByRole("button", { name: "Wirklich verwerfen" }));

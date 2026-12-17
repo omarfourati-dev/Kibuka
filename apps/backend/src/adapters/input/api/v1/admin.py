@@ -64,13 +64,52 @@ async def list_books(
     }
 
 
+@router.get("/books/drafts")
+async def list_drafts(
+    repo: Annotated[IBookRepository, Depends(get_book_repository)],
+) -> Any:
+    """KI-Entwürfe zum Lesen: alle Seiten in allen Sprachen, ältester zuerst."""
+    return {
+        "items": [
+            {
+                "id": b.id,
+                "created_at": b.created_at.isoformat(),
+                "cover_image_url": b.cover_image_url,
+                "titles": {t.language.value: t.title for t in b.translations},
+                "pages": [
+                    {
+                        "page_number": p.page_number,
+                        "illustration_url": p.illustration_url,
+                        "texts": {c.language.value: c.text for c in p.contents},
+                        "audio": {c.language.value: c.audio_url for c in p.contents if c.audio_url},
+                    }
+                    for p in b.pages
+                ],
+            }
+            for b in await repo.list_drafts()
+        ]
+    }
+
+
+@router.post("/books/{book_id}/approve", status_code=status.HTTP_204_NO_CONTENT)
+async def approve_book(
+    book_id: str,
+    repo: Annotated[IBookRepository, Depends(get_book_repository)],
+    admin_id: Annotated[str, Depends(get_current_user)],
+) -> None:
+    """Entwurf gelesen und für gut befunden: jetzt als Buch des Tages veröffentlichen."""
+    if not await repo.approve(book_id):
+        raise HTTPException(status_code=404, detail="Book not found")
+    logger.warning("Book %s approved by admin %s", book_id, admin_id)
+
+
 @router.delete("/books/{book_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def withdraw_book(
     book_id: str,
     repo: Annotated[IBookRepository, Depends(get_book_repository)],
     admin_id: Annotated[str, Depends(get_current_user)],
 ) -> None:
-    """Buch zurückziehen: für alle unsichtbar, auch für Käufer."""
+    """Buch zurückziehen (für alle unsichtbar, auch für Käufer) oder Entwurf verwerfen."""
     if not await repo.withdraw(book_id):
         raise HTTPException(status_code=404, detail="Book not found")
     logger.warning("Book %s withdrawn by admin %s", book_id, admin_id)

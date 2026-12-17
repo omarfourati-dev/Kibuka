@@ -38,7 +38,11 @@ class SqlBookRepository(IBookRepository):
                 selectinload(BookModel.translations),
                 selectinload(BookModel.pages).selectinload(BookPageModel.contents),
             )
-            .where(BookModel.id == book_id, BookModel.deleted_at.is_(None))
+            .where(
+                BookModel.id == book_id,
+                BookModel.deleted_at.is_(None),
+                BookModel.needs_review.is_(False),
+            )
         )
         model = result.scalar_one_or_none()
         return self._to_entity(model) if model else None
@@ -50,7 +54,11 @@ class SqlBookRepository(IBookRepository):
                 selectinload(BookModel.translations),
                 selectinload(BookModel.pages).selectinload(BookPageModel.contents),
             )
-            .where(BookModel.is_daily_book.is_(True), BookModel.deleted_at.is_(None))
+            .where(
+                BookModel.is_daily_book.is_(True),
+                BookModel.deleted_at.is_(None),
+                BookModel.needs_review.is_(False),
+            )
             .order_by(BookModel.published_at.desc())
             .limit(1)
         )
@@ -68,7 +76,7 @@ class SqlBookRepository(IBookRepository):
         query = (
             select(BookModel)
             .options(selectinload(BookModel.translations))
-            .where(BookModel.deleted_at.is_(None))
+            .where(BookModel.deleted_at.is_(None), BookModel.needs_review.is_(False))
         )
         if age_range:
             query = query.where(BookModel.age_range == age_range.value)
@@ -112,6 +120,40 @@ class SqlBookRepository(IBookRepository):
             update(BookModel).where(BookModel.id == book_id).values(is_daily_book=True)
         )
         await self._session.flush()
+
+    async def list_drafts(self) -> list[Book]:
+        result = await self._session.execute(
+            select(BookModel)
+            .options(
+                selectinload(BookModel.translations),
+                selectinload(BookModel.pages).selectinload(BookPageModel.contents),
+            )
+            .where(BookModel.needs_review.is_(True), BookModel.deleted_at.is_(None))
+            .order_by(BookModel.created_at)
+        )
+        return [self._to_entity(m) for m in result.scalars().all()]
+
+    async def approve(self, book_id: str) -> bool:
+        result = await self._session.execute(
+            update(BookModel)
+            .where(
+                BookModel.id == book_id,
+                BookModel.deleted_at.is_(None),
+                BookModel.needs_review.is_(True),
+            )
+            .values(needs_review=False, published_at=datetime.now(UTC))
+            .returning(BookModel.id)
+        )
+        if result.scalar_one_or_none() is None:
+            return False
+        await self.set_daily_book(book_id)
+        return True
+
+    async def latest_created_at(self) -> datetime | None:
+        result = await self._session.execute(
+            select(func.max(BookModel.created_at)).where(BookModel.deleted_at.is_(None))
+        )
+        return result.scalar_one_or_none()
 
     async def withdraw(self, book_id: str) -> bool:
         result = await self._session.execute(
@@ -231,6 +273,7 @@ class SqlBookRepository(IBookRepository):
             price_single=float(model.price_single),
             published_at=model.published_at,
             is_daily_book=model.is_daily_book,
+            needs_review=model.needs_review,
             cover_image_url=model.cover_image_url,
             translations=translations,
             pages=pages,
@@ -245,6 +288,7 @@ class SqlBookRepository(IBookRepository):
             age_range=book.age_range.value,
             cover_image_url=book.cover_image_url,
             is_daily_book=book.is_daily_book,
+            needs_review=book.needs_review,
             published_at=book.published_at,
             page_count=book.page_count,
             price_single=book.price_single,

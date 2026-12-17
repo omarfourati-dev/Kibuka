@@ -260,6 +260,9 @@ class BookModel(Base, SoftDeleteMixin):
     is_daily_book: Mapped[bool] = mapped_column(
         sa.Boolean, nullable=False, default=False, index=True
     )
+    needs_review: Mapped[bool] = mapped_column(
+        sa.Boolean, nullable=False, default=False, server_default=sa.false()
+    )
     published_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True), nullable=False, index=True
     )

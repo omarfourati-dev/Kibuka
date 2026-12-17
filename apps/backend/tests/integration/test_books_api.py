@@ -137,6 +137,15 @@ class MockBookRepository(IBookRepository):
     async def set_purchase_revoked(self, payment_intent_id: str, *, revoked: bool) -> bool:
         raise NotImplementedError
 
+    async def list_drafts(self) -> list[Book]:
+        return []
+
+    async def approve(self, book_id: str) -> bool:
+        return False
+
+    async def latest_created_at(self) -> datetime | None:
+        return None
+
     async def withdraw(self, book_id: str) -> bool:
         return self._books.pop(book_id, None) is not None
 

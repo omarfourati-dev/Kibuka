@@ -50,6 +50,8 @@ class Book:
     price_single: float
     published_at: datetime
     is_daily_book: bool = False
+    #: KI-Entwurf: öffentlich unsichtbar, bis ein Admin ihn gelesen und freigegeben hat
+    needs_review: bool = False
     cover_image_url: str | None = None
     translations: list[BookTranslation] = field(default_factory=list)
     pages: list[BookPage] = field(default_factory=list)

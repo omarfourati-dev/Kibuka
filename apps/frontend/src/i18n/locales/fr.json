@@ -327,12 +327,20 @@
   },
   "adminBooks": {
     "title": "Livres",
-    "intro": "Vérifier les signalements et retirer les livres ratés.",
+    "intro": "Valider les brouillons, vérifier les signalements et retirer les livres ratés.",
     "empty": "Aucun livre publié pour l'instant.",
     "failed": "L'action a échoué. Réessaie, s'il te plaît.",
     "dismiss": "Signalements traités",
     "withdraw": "Retirer",
     "withdrawFinal": "Retirer vraiment",
-    "withdrawHint": "Le livre disparaît pour tout le monde, y compris les acheteurs. Les acheteurs ont droit à un remboursement ou à un livre de remplacement."
+    "withdrawHint": "Le livre disparaît pour tout le monde, y compris les acheteurs. Les acheteurs ont droit à un remboursement ou à un livre de remplacement.",
+    "waiting": "En attente de votre validation",
+    "waitingHint": "Lisez chaque livre dans toutes les langues. Il ne devient le livre du jour qu’après votre validation. Tant que trois livres attendent, aucun nouveau n’est créé.",
+    "read": "Lire le livre",
+    "approve": "Valider",
+    "discard": "Rejeter",
+    "discardFinal": "Rejeter définitivement",
+    "cover": "Titre",
+    "page": "Page {{number}}"
   }
 }

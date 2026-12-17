@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from datetime import datetime
 
 from ...domain.entities.book import Book
 from ...domain.entities.purchase import BookPurchase
@@ -8,6 +9,8 @@ from ...domain.value_objects.language import AgeRange, BookTheme, Language
 
 
 class IBookRepository(ABC):
+    """Alle Abfragen liefern nur veröffentlichte Bücher — Entwürfe nur ``list_drafts``."""
+
     @abstractmethod
     async def get_by_id(self, book_id: str) -> Book | None: ...
 
@@ -29,6 +32,18 @@ class IBookRepository(ABC):
 
     @abstractmethod
     async def set_daily_book(self, book_id: str) -> None: ...
+
+    @abstractmethod
+    async def list_drafts(self) -> list[Book]:
+        """Bücher, die auf Freigabe warten, ältestes zuerst, mit allen Seiten."""
+
+    @abstractmethod
+    async def approve(self, book_id: str) -> bool:
+        """Entwurf jetzt als Buch des Tages veröffentlichen. False, wenn keiner wartet."""
+
+    @abstractmethod
+    async def latest_created_at(self) -> datetime | None:
+        """Wann entstand das neueste Buch, Entwürfe eingeschlossen?"""
 
     @abstractmethod
     async def withdraw(self, book_id: str) -> bool:

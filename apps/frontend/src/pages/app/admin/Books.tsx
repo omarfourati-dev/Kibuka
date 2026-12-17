@@ -7,6 +7,7 @@ import { Card } from "../../../components/ui/Card";
 import { useAppLanguage } from "../../../hooks/useAppLanguage";
 import { usePageTitle } from "../../../hooks/usePageTitle";
 import { formatDate } from "../../../lib/locale";
+import { DraftBook, type Draft } from "./DraftBook";
 
 interface AdminBook {
   id: string;
@@ -22,8 +23,9 @@ interface AdminBook {
 }
 
 const QUERY_KEY = ["admin", "books"];
+const DRAFTS_KEY = [...QUERY_KEY, "drafts"];
 
-/** Bücher prüfen: Meldungen lesen, misslungene Bücher offline nehmen. */
+/** Bücher prüfen: Entwürfe freigeben, Meldungen lesen, Bücher offline nehmen. */
 export default function Books() {
   const { t } = useTranslation();
   const lang = useAppLanguage();
@@ -37,6 +39,10 @@ export default function Books() {
       apiClient.get<{ items: AdminBook[]; total: number }>(
         "/admin/books?page_size=100",
       ),
+  });
+  const drafts = useQuery({
+    queryKey: DRAFTS_KEY,
+    queryFn: () => apiClient.get<{ items: Draft[] }>("/admin/books/drafts"),
   });
   const action = useMutation({
     mutationFn: (run: () => Promise<unknown>) => run(),
@@ -53,7 +59,7 @@ export default function Books() {
         {t("adminBooks.intro")}
       </p>
 
-      {(isError || action.isError) && (
+      {(isError || drafts.isError || action.isError) && (
         <p
           role="alert"
           className="mb-4 text-sm font-medium text-red-700 dark:text-red-300"
@@ -67,6 +73,35 @@ export default function Books() {
           aria-label={t("common.loading")}
           className="h-24 rounded-xl animate-pulse bg-slate-200 dark:bg-slate-800"
         />
+      )}
+      {!!drafts.data?.items.length && (
+        <section className="mb-8">
+          <h2 className="text-lg font-semibold mb-1">
+            {t("adminBooks.waiting")}
+          </h2>
+          <p className="text-sm text-slate-600 dark:text-slate-300 mb-3">
+            {t("adminBooks.waitingHint")}
+          </p>
+          <ul className="flex flex-col gap-3 m-0 p-0 list-none">
+            {drafts.data.items.map((draft) => (
+              <DraftBook
+                key={draft.id}
+                draft={draft}
+                disabled={action.isPending}
+                onApprove={() =>
+                  action.mutate(() =>
+                    apiClient.post(`/admin/books/${draft.id}/approve`),
+                  )
+                }
+                onDiscard={() =>
+                  action.mutate(() =>
+                    apiClient.delete(`/admin/books/${draft.id}`),
+                  )
+                }
+              />
+            ))}
+          </ul>
+        </section>
       )}
       {data?.items.length === 0 && <p>{t("adminBooks.empty")}</p>}
 

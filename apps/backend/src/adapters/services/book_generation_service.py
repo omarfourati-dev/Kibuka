@@ -85,6 +85,10 @@ _REASONING_BLOCK = re.compile(r"<think>[\s\S]*?</think>", re.IGNORECASE)
 #: OpenAI Moderation model — free hard gate before the LLM verdict.
 _MODERATION_MODEL = "omni-moderation-latest"
 
+#: So viele Entwürfe dürfen auf Freigabe warten. Danach pausiert die Erzeugung,
+#: denn Bilder und Ton kosten auch dann Geld, wenn niemand die Bücher liest.
+MAX_WAITING_DRAFTS = 3
+
 # Theme → German user prompt fragment
 _THEME_PROMPTS: dict[BookTheme, str] = {
     BookTheme.ANIMALS: "Schreibe eine Geschichte über ein Tier im Wald.",
@@ -138,8 +142,15 @@ class BookGenerationService:
     # Public API
     # ------------------------------------------------------------------
 
-    async def current_daily_book(self) -> Book | None:
-        return await self._repo.get_daily_book()
+    async def skip_reason(self) -> str | None:
+        """Warum heute kein (weiteres) Buch entstehen soll — None heißt: erzeugen."""
+        latest = await self._repo.latest_created_at()
+        if latest is not None and latest.date() == datetime.now(UTC).date():
+            return "already generated today"
+        waiting = len(await self._repo.list_drafts())
+        if waiting >= MAX_WAITING_DRAFTS:
+            return f"{waiting} books are waiting for review"
+        return None
 
     async def generate_daily_book(self) -> Book:
         """Full pipeline: story → safety → translations → illustrations → audio → save."""
@@ -257,17 +268,16 @@ class BookGenerationService:
             page_count=len(pages),
             price_single=self._price_single,
             published_at=datetime.now(UTC),
-            is_daily_book=True,
+            needs_review=True,
             cover_image_url=cover_url,
             translations=book_translations,
             pages=pages,
         )
 
-        # 8. Persist
+        # 8. Persist as draft — it goes public once an admin approves it
         saved_book = await self._repo.save(book)
-        await self._repo.set_daily_book(saved_book.id)
 
-        logger.info("Daily book saved: id=%s title=%s", saved_book.id, german_title)
+        logger.info("Book waits for review: id=%s title=%s", saved_book.id, german_title)
         return saved_book
 
     # ------------------------------------------------------------------
@@ -436,9 +446,9 @@ async def generate_daily_book_job(ctx: dict) -> None:  # type: ignore[type-arg]
     session = ctx["_db_session"]
     # Repositories only flush — the job owns the transaction boundary.
     try:
-        newest = await service.current_daily_book()
-        if newest is not None and newest.published_at.date() == datetime.now(UTC).date():
-            logger.info("Daily book already published today: %s", newest.id)
+        reason = await service.skip_reason()
+        if reason is not None:
+            logger.info("No new book: %s", reason)
             await session.rollback()
             return
         book = await service.generate_daily_book()
