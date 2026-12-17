@@ -1,4 +1,4 @@
-"""Bild-Optimierung vor dem Upload: gpt-image-1 liefert ~1,7-MB-PNGs, die auf
+"""Bild-Optimierung vor dem Upload: das Bildmodell liefert ~1,7-MB-PNGs, die auf
 dem Handy den Seitenaufbau (LCP) ausbremsen."""
 
 from __future__ import annotations

@@ -97,6 +97,9 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 120.0
     #: Zweites, unabhängiges Urteil "kindgerecht?" — immer ein OpenAI-Modell.
     safety_model: str = "gpt-4.1-mini"
+    #: Illustrationen und Cover — immer OpenAI. OpenAI schaltet Modelle ab
+    #: (gpt-image-1 am 23.10.2026): https://developers.openai.com/api/docs/deprecations
+    image_model: str = "gpt-image-2.6-flare"
 
     @property
     def llm_is_local(self) -> bool:

@@ -33,7 +33,7 @@ werden.
    - das SAFE/UNSAFE-Urteil (`SAFETY_MODEL`, Standard `gpt-4.1-mini`) —
      bewusst ein _anderes_ Modell als der Generator, damit Kindersicherheit
      nie allein an einem kleinen Modell hängt,
-   - Bilder (`gpt-image-1`) — ohne GPU lokal viel zu langsam,
+   - Bilder (`IMAGE_MODEL`, seit 17.12.2026 `gpt-image-2.6-flare`) — ohne GPU lokal viel zu langsam,
    - TTS (Google Cloud).
      Damit bleibt der OpenAI-Key Pflicht, auch im lokalen Modus.
 4. **Schutz für kleine Modelle** im `BookGenerationService`: JSON-Modus für

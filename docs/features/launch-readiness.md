@@ -39,9 +39,11 @@ Rechtstexte auf `omarfourati.de` wurden **nicht** geprüft.
 - [ ] **`ENABLE_BILLING` steht laut Notiz vom 28.10. in Produktion auf `true`** (mit Sandbox-Keys).
       GitHub-Secret auf `false` setzen, damit die Kaufbuttons bis zur Freigabe verschwinden.
 
-- [ ] **Der tägliche Buch-Job liefert offenbar nichts mehr.** In der Produktions-DB liegen nur 3 Bücher
-      (21.–23.10.2026, Abfrage vom 15.12.). Laut Code soll täglich um 06:00 UTC eins entstehen.
-      Ursache offen, zuerst die Worker-Logs prüfen. Ohne neue Bücher ist das Abo nicht verkaufbar (siehe R12)
+- [ ] **Seit 23.10.2026 kein neues Buch.** Ursache laut Worker-Log vom 17.12.: OpenAI hat `gpt-image-1` abgeschaltet.
+      Behoben mit `gpt-image-2.6-flare` (austauschbar per `IMAGE_MODEL`). Erledigt, sobald live ein neues Buch
+      entsteht. Ohne neue Bücher ist das Abo nicht verkaufbar (siehe R12)
+- [ ] **Bis 14.01.2027:** OpenAI schaltet `gpt-4.1` und `gpt-4.1-mini` ab. `gpt-4.1-mini` fällt das Sicherheitsurteil
+      (`SAFETY_MODEL`), danach entstünde wieder kein Buch. OpenAI nennt `gpt-6-luna` als Ersatz
 
 ## 3. Offen — Technik, vor dem Verkauf nötig
 

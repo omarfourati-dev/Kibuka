@@ -65,10 +65,11 @@ async def startup(ctx: dict) -> None:  # type: ignore[type-arg]
         credentials_json=settings.google_tts_credentials_json or None,
     )
 
-    # Image generation (gpt-image-1)
+    # Image generation (always OpenAI)
     image_service = OpenAIImageService(
         openai_client=openai_client,
         storage=storage_service,
+        model=settings.image_model,
     )
 
     # Database session — kept open for the lifetime of the worker process.

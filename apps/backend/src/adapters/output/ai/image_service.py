@@ -1,7 +1,8 @@
 """OpenAI image generation adapter for children's book illustrations and covers.
 
-Uses gpt-image-1 (dall-e-3 was retired by OpenAI); the model returns base64
-payloads directly, so no temporary-URL download is involved.
+The model comes from ``settings.image_model``: OpenAI retires image models
+regularly (dall-e-3, gpt-image-1). GPT Image models return base64 payloads
+directly, so no temporary-URL download is involved.
 """
 
 from __future__ import annotations
@@ -116,7 +117,7 @@ def _build_cover_prompt(
 
 
 class OpenAIImageService(IImageService):
-    """gpt-image-1 adapter for generating children's book illustrations and covers.
+    """OpenAI GPT Image adapter for generating children's book illustrations and covers.
 
     Workflow for each generation:
     1. Build a safe, age-appropriate prompt.
@@ -129,13 +130,13 @@ class OpenAIImageService(IImageService):
         self,
         openai_client: AsyncOpenAI,
         storage: IStorageService,
-        model: str = "gpt-image-1",
+        model: str = "gpt-image-2.6-flare",
     ) -> None:
         """
         Args:
             openai_client: Configured AsyncOpenAI client instance.
             storage: Adapter for uploading images to persistent object storage.
-            model: OpenAI image model to use (default: ``"gpt-image-1"``).
+            model: OpenAI image model to use (default: ``"gpt-image-2.6-flare"``).
         """
         self._client = openai_client
         self._storage = storage

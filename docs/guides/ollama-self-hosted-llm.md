@@ -78,6 +78,9 @@ Schätzung pro Buch mit Listenpreisen, gerundet (nicht aus der Abrechnung):
 | Bilder (gpt-image-1, 1024², medium)                            | 9                                | ~0,35–0,40 $                                    |
 | TTS (Google WaveNet)                                           | 36 Spuren, ~10k Zeichen          | 0,04–0,17 $ je nach Tarif (Preis nicht geprüft) |
 
+Seit 17.12.2026 entstehen die Bilder mit `gpt-image-2.6-flare`, weil OpenAI `gpt-image-1` am 23.10.2026 abgeschaltet hat.
+Schätzung damit: ~0,50 $ pro Buch für 9 Bilder (gleicher Tokenpreis wie `gpt-image-2`, dort 0,053 $ je Bild). Noch nicht gemessen.
+
 Text macht weniger als 10 % der KI-Kosten pro Buch aus. Bei einem Buch pro Tag spart die
 Umstellung **rund 1 $ im Monat** und verschlechtert die Qualität deutlich.
 
