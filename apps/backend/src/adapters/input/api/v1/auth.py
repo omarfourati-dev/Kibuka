@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPBearer
@@ -44,6 +44,8 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     name: str
     password: str = Field(min_length=8, max_length=128)
+    # Konten sind für Erwachsene; Kinder bekommen darin nur ein Profil
+    confirms_adult: Literal[True]
 
 
 class LoginRequest(BaseModel):

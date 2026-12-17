@@ -5,17 +5,30 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from .....adapters.output.persistence.repositories.personal_data_repository import (
+    SqlPersonalDataRepository,
+)
 from .....core.domain.entities.user import User
 from .....core.ports.output.i_book_subscription_repository import IBookSubscriptionRepository
+from .....core.ports.output.i_personal_data_repository import IPersonalDataRepository
 from .....core.ports.output.i_subscription_canceller import ISubscriptionCanceller
 from .....core.ports.output.i_user_repository import IUserRepository
+from .....infrastructure.database import get_db
 from ..dependencies import get_current_user, get_user_repository
 from .billing import get_billing_adapter, get_subscription_repository
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+
+async def get_personal_data_repository(
+    session: Annotated[AsyncSession, Depends(get_db)],
+) -> IPersonalDataRepository:
+    """Real SQL wiring; tests replace this via dependency override."""
+    return SqlPersonalDataRepository(session)
 
 
 class UserResponse(BaseModel):
@@ -86,6 +99,7 @@ async def delete_me(
     repo: Annotated[IUserRepository, Depends(get_user_repository)],
     subscriptions: Annotated[IBookSubscriptionRepository, Depends(get_subscription_repository)],
     canceller: Annotated[ISubscriptionCanceller, Depends(get_billing_adapter)],
+    personal: Annotated[IPersonalDataRepository, Depends(get_personal_data_repository)],
 ) -> None:
     """GDPR Art. 17 — end billing, anonymize personal data, then soft delete.
 
@@ -110,6 +124,7 @@ async def delete_me(
                 status_code=status.HTTP_502_BAD_GATEWAY,
                 detail="Subscription could not be cancelled; account was not deleted",
             ) from exc
+    await personal.erase(user.id)
     await repo.anonymize(user.id)
     await repo.delete(user.id)
 
@@ -118,8 +133,9 @@ async def delete_me(
 async def export_me(
     user_id: Annotated[str, Depends(get_current_user)],
     repo: Annotated[IUserRepository, Depends(get_user_repository)],
+    personal: Annotated[IPersonalDataRepository, Depends(get_personal_data_repository)],
 ) -> Any:
-    """GDPR Art. 20 — export the personal data we store about the user."""
+    """GDPR Art. 15/20 — export all personal data we store about the user."""
     user = await _load_current_user(repo, user_id)
     return {
         "user": {
@@ -131,5 +147,6 @@ async def export_me(
             "avatar_url": user.avatar_url,
             "space_id": user.space_id,
             "created_at": user.created_at.isoformat(),
-        }
+        },
+        **await personal.export(user.id),
     }

@@ -22,11 +22,13 @@ from .....core.ports.output.i_ai_client import IAIClient
 from .....core.ports.output.i_ai_usage_repository import IAIUsageRepository
 from .....infrastructure.config import settings
 from .....infrastructure.database import async_session_maker
-from ..dependencies import get_current_user
+from ..dependencies import get_current_user, require_admin
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/ai", tags=["ai"])
+# Nur Admins: Die Antworten sind nicht moderiert und jeder Aufruf kostet Geld —
+# auf einer Seite für Kinder darf das kein normales Konto erreichen.
+router = APIRouter(prefix="/ai", tags=["ai"], dependencies=[Depends(require_admin)])
 
 #: Strong references to detached finalize tasks (client-disconnect path) —
 #: without them the event loop may garbage-collect a running task.

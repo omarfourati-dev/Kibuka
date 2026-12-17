@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 from ...domain.entities.cancellation import (
     CancellationKind,
@@ -17,6 +18,9 @@ from ...ports.output.i_subscription_canceller import ISubscriptionCanceller
 from ...ports.output.i_user_repository import IUserRepository
 
 logger = logging.getLogger(__name__)
+
+#: Zugang und Vertragsende zählen nach deutscher Zeit
+BERLIN = ZoneInfo("Europe/Berlin")
 
 CONFIRMATION_TEMPLATE = "contract_cancellation"
 CONFIRMATION_SUBJECT = "Kibuka: Eingangsbestätigung deiner Kündigung"
@@ -92,9 +96,13 @@ class SubmitCancellation:
                 template=CONFIRMATION_TEMPLATE,
                 context={
                     "reference": cancellation.id,
-                    "received_at": cancellation.received_at,
+                    "received_at": cancellation.received_at.astimezone(BERLIN),
                     "kind": cancellation.kind.value,
-                    "effective_at": cancellation.effective_at,
+                    "effective_at": (
+                        cancellation.effective_at.astimezone(BERLIN)
+                        if cancellation.effective_at
+                        else None
+                    ),
                     "matched": has_account,
                 },
             )

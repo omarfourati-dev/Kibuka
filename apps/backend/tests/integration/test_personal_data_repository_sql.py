@@ -14,11 +14,11 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
+
+from src.adapters.output.persistence import models as m
 from src.adapters.output.persistence.repositories.personal_data_repository import (
     SqlPersonalDataRepository,
 )
-
-from src.adapters.output.persistence import models as m
 
 NOW = datetime(2026, 12, 17, 8, 0, tzinfo=UTC)
 MODELS = (
