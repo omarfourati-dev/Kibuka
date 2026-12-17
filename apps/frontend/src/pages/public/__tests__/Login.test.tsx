@@ -3,14 +3,15 @@
  * und zeigte einen „Continue with Google"-Link auf /api/v1/auth/google,
  * der live 501 liefert (toter Link für Nutzer).
  */
-import { describe, it, expect, beforeEach } from "vitest";
-import { fireEvent } from "@testing-library/react";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { fireEvent, waitFor } from "@testing-library/react";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Switch } from "react-router-dom";
 import { useAuthStore } from "@omarsapp/shared-stores";
 import i18n from "../../../i18n/config";
 import ar from "../../../i18n/locales/ar.json";
+import { PRIVACY_URL } from "../../../lib/legal";
 import Login from "../Login";
 
 function renderLogin(entry = "/login") {
@@ -206,5 +207,68 @@ describe("Login – Familienkonto vor dem Lesen", () => {
       "aria-selected",
       "true",
     );
+  });
+});
+
+/** Registrierung nur für Erwachsene und mit Datenschutzhinweis. */
+describe("Login – Registrierung durch Eltern", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+    useAuthStore.setState({
+      user: null,
+      isAuthenticated: false,
+      accessToken: null,
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("links the privacy policy and asks for full age, unticked", () => {
+    renderLogin();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Neu hier" }));
+
+    const adult = screen.getByRole("checkbox", { name: /mindestens 18/ });
+    expect(adult).not.toBeChecked();
+    expect(adult).toBeRequired();
+    expect(
+      screen.getByRole("link", { name: "Datenschutzerklärung" }),
+    ).toHaveAttribute("href", PRIVACY_URL);
+  });
+
+  it("sends the confirmation to the server", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          access_token: "t",
+          token_type: "bearer",
+          user: { id: "u1", email: "o@example.com", name: "O", role: "member" },
+        }),
+        { status: 201, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    renderLogin();
+    fireEvent.click(screen.getByRole("tab", { name: "Neu hier" }));
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "Omar" },
+    });
+    fireEvent.change(screen.getByLabelText("E-Mail"), {
+      target: { value: "o@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Passwort"), {
+      target: { value: "sicher-genug" },
+    });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Konto erstellen" }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    const [, init] = vi.mocked(fetch).mock.calls[0];
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      confirms_adult: true,
+    });
+  });
+
+  it("carries the legal footer", () => {
+    renderLogin();
+    expect(screen.getByRole("contentinfo")).toBeInTheDocument();
   });
 });

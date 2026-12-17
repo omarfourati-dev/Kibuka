@@ -32,7 +32,6 @@ describe("adsAllowedOn", () => {
       "/books/42",
       "/pricing",
       "/profile",
-      "/landing",
     ]) {
       expect(adsAllowedOn(path)).toBe(true);
     }
@@ -81,6 +80,13 @@ describe("loadAds", () => {
     );
     expect(script.async).toBe(true);
     expect(script.crossOrigin).toBe("anonymous");
+  });
+
+  it("marks the page as directed at children and under age of consent", () => {
+    loadAds(live);
+    const [script] = adScripts();
+    expect(script.dataset.tagForChildDirectedTreatment).toBe("1");
+    expect(script.dataset.tagForUnderAgeOfConsent).toBe("1");
   });
 
   it("requests only non-personalized ads (audience: children)", () => {

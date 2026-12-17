@@ -183,10 +183,20 @@ describe("HomePage", () => {
     });
   });
 
+  it("shows the error state with a retry when the server fails", async () => {
+    // 5xx sah bisher aus wie ein leerer Katalog
+    vi.mocked(fetch).mockResolvedValue({ ok: false, status: 503 } as Response);
+    renderHomePage();
+    expect(
+      await screen.findByRole("button", { name: de.states.retry }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(de.home.emptyTitle)).not.toBeInTheDocument();
+  });
+
   it("requests the book grid with the backend's snake_case page_size param", async () => {
     vi.mocked(fetch).mockImplementation((url) => {
       if (String(url).includes("/daily")) {
-        return Promise.resolve({ ok: false } as Response);
+        return Promise.resolve({ ok: false, status: 404 } as Response);
       }
       return Promise.resolve({
         ok: true,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isRTL, getDir, getFontFamily, getTextAlign } from "../rtl";
+import { isRTL, getDir, getTextAlign } from "../rtl";
 
 describe("isRTL", () => {
   it("returns true for Arabic", () => {
@@ -34,28 +34,6 @@ describe("getDir", () => {
 
   it("returns ltr for English", () => {
     expect(getDir("en")).toBe("ltr");
-  });
-});
-
-describe("getFontFamily", () => {
-  it("returns Arabic font for ar", () => {
-    const font = getFontFamily("ar");
-    expect(font).toContain("Noto Naskh Arabic");
-  });
-
-  it("returns Latin font for de", () => {
-    const font = getFontFamily("de");
-    expect(font).toContain("Nunito");
-  });
-
-  it("returns Latin font for fr", () => {
-    const font = getFontFamily("fr");
-    expect(font).toContain("Nunito");
-  });
-
-  it("returns Latin font for en", () => {
-    const font = getFontFamily("en");
-    expect(font).toContain("Nunito");
   });
 });
 

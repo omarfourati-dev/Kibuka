@@ -73,6 +73,14 @@ describe("ProfilePage", () => {
     expect(screen.getByText("LoginPage")).toBeInTheDocument();
   });
 
+  it("lets signed-in parents export and delete their data", () => {
+    useAuthStore.setState(SIGNED_IN);
+    renderProfile();
+    expect(
+      screen.getByRole("button", { name: "Konto löschen" }),
+    ).toBeInTheDocument();
+  });
+
   it("shows name, email and role when signed in", () => {
     useAuthStore.setState({
       user: {

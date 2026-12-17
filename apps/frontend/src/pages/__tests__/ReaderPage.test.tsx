@@ -343,6 +343,20 @@ describe("ReaderPage", () => {
     expect(toggle).toHaveAttribute("aria-pressed", "false");
   });
 
+  it("carries imprint, privacy and the cancellation button", async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve(mockBook),
+    } as Response);
+    renderReaderPage();
+    expect(
+      await screen.findByRole("link", { name: "Impressum" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Verträge hier kündigen" }),
+    ).toBeInTheDocument();
+  });
+
   it("shows page indicator", async () => {
     vi.mocked(fetch).mockResolvedValue({
       ok: true,

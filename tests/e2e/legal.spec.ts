@@ -15,7 +15,7 @@ const RECEIPT = {
 }
 
 test.describe('Rechtliche Pflichtangaben', () => {
-  for (const path of ['/', '/library', '/pricing', '/profile']) {
+  for (const path of ['/', '/library', '/pricing', '/profile', '/login']) {
     test(`${path} links imprint, privacy and the cancellation button`, async ({ page }) => {
       await page.goto(path)
       const footer = page.getByRole('contentinfo')
