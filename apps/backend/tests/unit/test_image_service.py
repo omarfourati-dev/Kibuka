@@ -141,7 +141,7 @@ class TestGenerateIllustration:
         )
 
         call_kwargs = mock_openai.images.generate.call_args[1]
-        assert call_kwargs["model"] == "gpt-image-1"
+        assert call_kwargs["model"] == "gpt-image-2.6-flare"
 
     @pytest.mark.asyncio
     async def test_raises_when_no_image_data(self) -> None:
@@ -325,16 +325,17 @@ class TestPrompts:
 
 
 class TestConstructor:
-    def test_default_model_is_gpt_image_1(self) -> None:
+    def test_default_model_is_still_offered_by_openai(self) -> None:
+        """gpt-image-1 wurde am 23.10.2026 abgeschaltet — seitdem kam kein Buch mehr."""
         from src.adapters.output.ai.image_service import OpenAIImageService
 
         service = OpenAIImageService(openai_client=MagicMock(), storage=MagicMock())
-        assert service._model == "gpt-image-1"
+        assert service._model == "gpt-image-2.6-flare"
 
     def test_custom_model_is_stored(self) -> None:
         from src.adapters.output.ai.image_service import OpenAIImageService
 
         service = OpenAIImageService(
-            openai_client=MagicMock(), storage=MagicMock(), model="gpt-image-1-mini"
+            openai_client=MagicMock(), storage=MagicMock(), model="other-image-model"
         )
-        assert service._model == "gpt-image-1-mini"
+        assert service._model == "other-image-model"

@@ -217,6 +217,7 @@ class TestStartupShutdown:
         openai_client = MagicMock(name="openai")
         _fake_settings.llm_story_model = "qwen3:8b"
         _fake_settings.safety_model = "gpt-4.1-mini"
+        _fake_settings.image_model = "image-model-from-env"
         _fake_settings.llm_reasoning_effort = "none"
 
         mock_session_maker = MagicMock(return_value=AsyncMock())
@@ -239,6 +240,7 @@ class TestStartupShutdown:
         make_text.assert_called_once_with(_fake_settings)
         # Bilder bleiben bei OpenAI
         assert image_cls.call_args.kwargs["openai_client"] is openai_client
+        assert image_cls.call_args.kwargs["model"] == "image-model-from-env"
         service = ctx["book_generation_service"]
         assert service._text is text_client
         assert service._openai is openai_client

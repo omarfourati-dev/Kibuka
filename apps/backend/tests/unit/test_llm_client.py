@@ -38,6 +38,11 @@ class TestLlmSettings:
         assert s.llm_embedding_model == "text-embedding-3-small"
         assert s.llm_embedding_dimensions == 1536
 
+    def test_image_model_can_be_swapped_without_code_change(self) -> None:
+        """OpenAI schaltet Bildmodelle regelmäßig ab — Tausch per IMAGE_MODEL."""
+        assert _settings().image_model == "gpt-image-2.6-flare"
+        assert _settings(image_model="next-model").image_model == "next-model"
+
     def test_safety_verdict_model_stays_an_openai_model(self) -> None:
         assert _settings(llm_base_url=_OLLAMA_URL).safety_model == "gpt-4.1-mini"
 
