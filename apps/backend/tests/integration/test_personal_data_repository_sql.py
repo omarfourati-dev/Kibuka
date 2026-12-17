@@ -206,3 +206,36 @@ async def test_export_leaves_out_deleted_profiles(
         await SqlPersonalDataRepository(session).erase("u1")
         data = await SqlPersonalDataRepository(session).export("u1")
     assert data["child_profiles"] == []
+
+
+async def test_export_never_matches_cancellations_by_unverified_email(
+    maker: async_sessionmaker[AsyncSession],
+) -> None:
+    """Adressen werden bei der Registrierung nicht geprüft: Wer sich mit einer
+    fremden anmeldet, darf deren Kündigung nicht sehen."""
+    async with maker() as session:
+        session.add(
+            m.UserModel(
+                id="u3",
+                email="opfer@example.com",
+                name="Fremd",
+                role="member",
+                status="active",
+                created_at=NOW,
+                updated_at=NOW,
+            )
+        )
+        session.add(
+            m.ContractCancellationModel(
+                id="cancel-opfer",
+                name="Echter Name",
+                email="opfer@example.com",
+                kind="ordinary",
+                received_at=NOW,
+                outcome="no_active_contract",
+                user_id=None,
+            )
+        )
+        await session.commit()
+        data = await SqlPersonalDataRepository(session).export("u3")
+    assert data["cancellations"] == []
