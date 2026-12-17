@@ -35,6 +35,13 @@ interface BooksListResponse {
   page_size: number;
 }
 
+/** 404 = gibt es (noch) nicht; jeder andere Fehler ist eine Störung. */
+async function jsonOrNull(r: Response): Promise<unknown> {
+  if (r.ok) return r.json();
+  if (r.status === 404) return null;
+  throw new Error(`HTTP ${r.status}`);
+}
+
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export default function HomePage() {
@@ -61,12 +68,12 @@ export default function HomePage() {
     setLoadError(false);
 
     Promise.all([
-      fetch("/api/v1/books/daily", { headers: getAuthHeaders() }).then((r) =>
-        r.ok ? r.json() : null,
+      fetch("/api/v1/books/daily", { headers: getAuthHeaders() }).then(
+        jsonOrNull,
       ),
       fetch("/api/v1/books?page=1&page_size=6", {
         headers: getAuthHeaders(),
-      }).then((r) => (r.ok ? (r.json() as Promise<BooksListResponse>) : null)),
+      }).then(jsonOrNull),
     ])
       .then(([daily, list]) => {
         if (cancelled) return;
@@ -74,7 +81,7 @@ export default function HomePage() {
         setBooks((list as BooksListResponse | null)?.items ?? []);
       })
       .catch(() => {
-        // Netzwerkfehler ist KEIN leerer Katalog — eigener Fehlerzustand
+        // Netz- oder Serverfehler ist KEIN leerer Katalog — eigener Fehlerzustand
         if (!cancelled) setLoadError(true);
       })
       .finally(() => {

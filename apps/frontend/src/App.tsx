@@ -27,7 +27,6 @@ import { useAppLanguage } from "./hooks/useAppLanguage";
 import { CANCELLATION_PATH } from "./lib/legal";
 import { homePathFor } from "./lib/locale";
 
-const LandingPage = lazy(() => import("./pages/public/Landing"));
 const LoginPage = lazy(() => import("./pages/public/Login"));
 const PricingPage = lazy(() => import("./pages/PricingPage"));
 const DashboardPage = lazy(() => import("./pages/app/Dashboard"));
@@ -66,7 +65,6 @@ const PricingPageRoute = lazyPage(PricingPage);
 const ProfilePageRoute = lazyPage(ProfilePage);
 const CancellationPageRoute = lazyPage(CancellationPage);
 const ReaderPageRoute = lazyPage(ReaderPage);
-const LandingPageRoute = lazyPage(LandingPage);
 const LoginPageRoute = lazyPage(LoginPage);
 const DashboardPageRoute = lazyPage(DashboardPage);
 const SpacesPageRoute = lazyPage(SpacesPage);
@@ -148,11 +146,10 @@ export default function App() {
               path="/books/:bookId/read"
               component={ReaderPageRoute}
             />
-            <Route exact path="/landing" component={LandingPageRoute} />
             <Route exact path="/login" component={LoginPageRoute} />
 
-            {/* Protected template area */}
-            <ProtectedRoute path="/app">
+            {/* Verwaltung — nur für Admins */}
+            <ProtectedRoute path="/app" adminOnly>
               <AppLayout>
                 <Suspense fallback={<Fallback />}>
                   <Route

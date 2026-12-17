@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useLocation, useHistory } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { IonContent, IonPage } from "@ionic/react";
+import { LegalFooter } from "../components/legal/LegalFooter";
 import { getAuthHeaders } from "@omarsapp/shared-stores";
 import { AudioPlayer } from "../components/reader/AudioPlayer";
 import { WordHighlighter } from "../components/reader/WordHighlighter";
@@ -447,6 +448,7 @@ export default function ReaderPage() {
                 {t("reader.dualMode")}
               </button>
             </div>
+            <LegalFooter />
           </main>
 
           {/* Feste Leiste: blättern und vorlesen, mit dem Daumen erreichbar */}

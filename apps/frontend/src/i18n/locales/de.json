@@ -238,7 +238,15 @@
     "notLoggedInText": "Melde dich an, um das Tagesbuch gratis zu lesen und gekaufte Bücher zu öffnen.",
     "login": "Anmelden",
     "appLanguage": "Sprache der App",
-    "privacySettings": "Datenschutzeinstellungen"
+    "privacySettings": "Datenschutzeinstellungen",
+    "dataTitle": "Deine Daten",
+    "dataText": "Lade alles herunter, was Kibuka über dich gespeichert hat, oder lösche dein Konto.",
+    "exportData": "Meine Daten herunterladen",
+    "exportFailed": "Der Download hat nicht geklappt. Bitte versuche es noch einmal.",
+    "deleteAccount": "Konto löschen",
+    "deleteWarning": "Dein Konto, alle Kinderprofile und der Lesestand werden gelöscht. Gekaufte Bücher und ein laufendes Abo kannst du danach nicht mehr nutzen, das Abo wird gekündigt. Das lässt sich nicht rückgängig machen.",
+    "deleteFinal": "Endgültig löschen",
+    "deleteFailed": "Dein Konto wurde nicht gelöscht. Bitte versuche es später noch einmal."
   },
   "login": {
     "welcomeBack": "Schön, dass du wieder da bist",
@@ -262,7 +270,10 @@
     "tabSignIn": "Anmelden",
     "registerAndRead": "Konto anlegen und lesen",
     "signInAndRead": "Anmelden und lesen",
-    "noPayment": "Kein Abo, keine Zahlungsdaten."
+    "noPayment": "Kein Abo, keine Zahlungsdaten.",
+    "confirmAdult": "Ich bin mindestens 18 Jahre alt und lege das Konto für meine Familie an.",
+    "privacyBefore": "Wie wir mit deinen Daten umgehen, steht in der",
+    "privacyLink": "Datenschutzerklärung"
   },
   "legal": {
     "nav": "Rechtliches",

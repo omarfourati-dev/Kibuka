@@ -5,9 +5,11 @@ import { useMutation } from "@tanstack/react-query";
 import { useAuthStore } from "@omarsapp/shared-stores";
 import { apiClient } from "@omarsapp/shared-api";
 import type { AuthUser } from "@omarsapp/shared-types";
+import { LegalFooter } from "../../components/legal/LegalFooter";
 import { SunMark } from "../../components/layout/TopNav";
 import { useAppLanguage } from "../../hooks/useAppLanguage";
 import { usePageTitle } from "../../hooks/usePageTitle";
+import { PRIVACY_URL } from "../../lib/legal";
 import { homePathFor, pickTitle } from "../../lib/locale";
 
 type Mode = "login" | "register";
@@ -108,6 +110,8 @@ export default function Login() {
           email: payload.email,
           password: payload.password,
           ...(payload.name ? { name: payload.name } : {}),
+          // Pflicht-Häkchen: ohne lässt der Browser nicht absenden
+          ...(payload.mode === "register" ? { confirms_adult: true } : {}),
         },
       ),
     onSuccess: (data) => {
@@ -299,6 +303,17 @@ export default function Login() {
             />
           </div>
 
+          {mode === "register" && (
+            <label className="flex items-start gap-3 text-[15px] leading-snug">
+              <input
+                type="checkbox"
+                required
+                className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-primary)]"
+              />
+              <span>{t("login.confirmAdult")}</span>
+            </label>
+          )}
+
           {error && (
             <p
               id="login-error"
@@ -328,10 +343,20 @@ export default function Login() {
             className="m-0 text-[13px] leading-relaxed text-center"
             style={{ color: "var(--color-text-secondary)" }}
           >
-            {t("login.noPayment")}
+            {t("login.noPayment")} {t("login.privacyBefore")}{" "}
+            <a
+              href={PRIVACY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-inherit underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary-text)] rounded"
+            >
+              {t("login.privacyLink")}
+            </a>
+            .
           </p>
         )}
       </main>
+      <LegalFooter />
     </div>
   );
 }

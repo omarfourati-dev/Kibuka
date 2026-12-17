@@ -239,7 +239,15 @@
     "notLoggedInText": "Connectez-vous pour lire gratuitement l’histoire du jour et ouvrir les livres achetés.",
     "login": "Se connecter",
     "appLanguage": "Langue de l’application",
-    "privacySettings": "Paramètres de confidentialité"
+    "privacySettings": "Paramètres de confidentialité",
+    "dataTitle": "Tes données",
+    "dataText": "Télécharge tout ce que Kibuka a enregistré sur toi, ou supprime ton compte.",
+    "exportData": "Télécharger mes données",
+    "exportFailed": "Le téléchargement a échoué. Réessaie, s'il te plaît.",
+    "deleteAccount": "Supprimer le compte",
+    "deleteWarning": "Ton compte, tous les profils d'enfants et la progression de lecture seront supprimés. Tu ne pourras plus utiliser les livres achetés ni un abonnement en cours ; l'abonnement sera résilié. Cette action est irréversible.",
+    "deleteFinal": "Supprimer définitivement",
+    "deleteFailed": "Ton compte n'a pas été supprimé. Réessaie plus tard, s'il te plaît."
   },
   "login": {
     "welcomeBack": "Ravis de vous revoir",
@@ -263,7 +271,10 @@
     "tabSignIn": "Se connecter",
     "registerAndRead": "Créer le compte et lire",
     "signInAndRead": "Se connecter et lire",
-    "noPayment": "Pas d’abonnement, aucune donnée de paiement."
+    "noPayment": "Pas d’abonnement, aucune donnée de paiement.",
+    "confirmAdult": "J'ai au moins 18 ans et je crée ce compte pour ma famille.",
+    "privacyBefore": "Pour savoir comment nous traitons tes données, consulte notre",
+    "privacyLink": "politique de confidentialité"
   },
   "legal": {
     "nav": "Informations légales",

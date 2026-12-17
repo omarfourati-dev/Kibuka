@@ -10,6 +10,7 @@ import {
 import { useAppLanguage } from "../hooks/useAppLanguage";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { logout } from "../lib/session";
+import { AccountData } from "../components/profile/AccountData";
 import { LegalFooter } from "../components/legal/LegalFooter";
 import { TopNav } from "../components/layout/TopNav";
 import { resetAdConsent } from "../lib/ads";
@@ -337,6 +338,8 @@ export default function ProfilePage() {
               })}
             </div>
           </section>
+
+          {isAuthenticated && user && <AccountData />}
 
           {/* Impressum, Datenschutz und Kündigen stehen in der LegalFooter */}
           <div

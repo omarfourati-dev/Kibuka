@@ -41,6 +41,9 @@ export function loadAds(
   script.id = SCRIPT_ID;
   script.async = true;
   script.crossOrigin = "anonymous";
+  // Kinderseite: Google soll weder Interessen noch Werbe-IDs verwenden
+  script.dataset.tagForChildDirectedTreatment = "1";
+  script.dataset.tagForUnderAgeOfConsent = "1";
   script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`;
   doc.head.appendChild(script);
   return true;

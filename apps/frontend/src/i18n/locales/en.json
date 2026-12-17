@@ -238,7 +238,15 @@
     "notLoggedInText": "Sign in to read today’s story for free and open the books you’ve bought.",
     "login": "Sign in",
     "appLanguage": "App language",
-    "privacySettings": "Privacy settings"
+    "privacySettings": "Privacy settings",
+    "dataTitle": "Your data",
+    "dataText": "Download everything Kibuka has stored about you, or delete your account.",
+    "exportData": "Download my data",
+    "exportFailed": "The download did not work. Please try again.",
+    "deleteAccount": "Delete account",
+    "deleteWarning": "Your account, all child profiles and your reading progress will be deleted. You can no longer use purchased books or a running subscription; the subscription will be cancelled. This cannot be undone.",
+    "deleteFinal": "Delete permanently",
+    "deleteFailed": "Your account was not deleted. Please try again later."
   },
   "login": {
     "welcomeBack": "Welcome back",
@@ -262,7 +270,10 @@
     "tabSignIn": "Sign in",
     "registerAndRead": "Create account and read",
     "signInAndRead": "Sign in and read",
-    "noPayment": "No subscription, no payment details."
+    "noPayment": "No subscription, no payment details.",
+    "confirmAdult": "I am at least 18 years old and I am creating this account for my family.",
+    "privacyBefore": "How we handle your data is explained in our",
+    "privacyLink": "privacy policy"
   },
   "legal": {
     "nav": "Legal",
