@@ -95,6 +95,7 @@ def mock_book_repository():
     # save returns the same book passed to it
     repo.save = AsyncMock(side_effect=lambda book: book)
     repo.set_daily_book = AsyncMock(return_value=None)
+    repo.get_daily_book = AsyncMock(return_value=None)
     return repo
 
 

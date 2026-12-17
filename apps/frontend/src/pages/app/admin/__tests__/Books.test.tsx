@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import Books from "../Books";
 
 const BOOKS = {
@@ -57,7 +58,9 @@ function renderBooks() {
   });
   render(
     <QueryClientProvider client={client}>
-      <Books />
+      <MemoryRouter>
+        <Books />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }

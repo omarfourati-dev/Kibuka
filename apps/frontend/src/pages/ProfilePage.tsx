@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { IonContent, IonPage } from "@ionic/react";
-import { useHistory, useLocation } from "react-router-dom";
+import { Link, useHistory, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   getAuthHeaders,
@@ -340,6 +340,16 @@ export default function ProfilePage() {
           </section>
 
           {isAuthenticated && user && <AccountData />}
+          {isAuthenticated &&
+            (user?.role === "admin" || user?.role === "owner") && (
+              <Link
+                to="/app/admin/books"
+                className="self-center text-sm text-inherit underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary-text)]"
+                style={{ color: "var(--color-text-secondary)" }}
+              >
+                {t("profile.admin")}
+              </Link>
+            )}
 
           {/* Impressum, Datenschutz und Kündigen stehen in der LegalFooter */}
           <div

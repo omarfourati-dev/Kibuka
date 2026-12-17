@@ -246,7 +246,8 @@
     "deleteAccount": "Delete account",
     "deleteWarning": "Your account, all child profiles and your reading progress will be deleted. You can no longer use purchased books or a running subscription; the subscription will be cancelled. This cannot be undone.",
     "deleteFinal": "Delete permanently",
-    "deleteFailed": "Your account was not deleted. Please try again later."
+    "deleteFailed": "Your account was not deleted. Please try again later.",
+    "admin": "Administration"
   },
   "login": {
     "welcomeBack": "Welcome back",
@@ -308,5 +309,29 @@
     "receiptEndOrdinary": "Your subscription ends with the paid period – until then you can keep using Kibuka. The exact date is in the e-mail.",
     "receiptEndExtraordinary": "We will review your cancellation without notice and reply by e-mail promptly.",
     "print": "Print or save as PDF"
+  },
+  "report": {
+    "open": "Report a problem",
+    "reason": "What is wrong?",
+    "message": "Details (optional)",
+    "send": "Send",
+    "thanks": "Thank you! We will check the book.",
+    "failed": "That did not work. Please try again later.",
+    "reasons": {
+      "inappropriate": "Not suitable for children",
+      "wrong_language": "Text or translation is wrong",
+      "broken": "Picture or sound is broken",
+      "other": "Something else"
+    }
+  },
+  "adminBooks": {
+    "title": "Books",
+    "intro": "Check reports and take failed books offline.",
+    "empty": "No books published yet.",
+    "failed": "That did not work. Please try again.",
+    "dismiss": "Reports checked",
+    "withdraw": "Withdraw",
+    "withdrawFinal": "Really withdraw",
+    "withdrawHint": "The book disappears for everyone, including buyers. Anyone who bought it is entitled to a refund or a replacement."
   }
 }

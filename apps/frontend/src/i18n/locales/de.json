@@ -246,7 +246,8 @@
     "deleteAccount": "Konto löschen",
     "deleteWarning": "Dein Konto, alle Kinderprofile und der Lesestand werden gelöscht. Gekaufte Bücher und ein laufendes Abo kannst du danach nicht mehr nutzen, das Abo wird gekündigt. Das lässt sich nicht rückgängig machen.",
     "deleteFinal": "Endgültig löschen",
-    "deleteFailed": "Dein Konto wurde nicht gelöscht. Bitte versuche es später noch einmal."
+    "deleteFailed": "Dein Konto wurde nicht gelöscht. Bitte versuche es später noch einmal.",
+    "admin": "Verwaltung"
   },
   "login": {
     "welcomeBack": "Schön, dass du wieder da bist",
@@ -308,5 +309,29 @@
     "receiptEndOrdinary": "Dein Abo endet zum Ende der bezahlten Laufzeit – bis dahin kannst du Kibuka weiter nutzen. Das genaue Datum steht in der E-Mail.",
     "receiptEndExtraordinary": "Wir prüfen deine fristlose Kündigung und melden uns umgehend per E-Mail.",
     "print": "Bestätigung drucken oder als PDF speichern"
+  },
+  "report": {
+    "open": "Problem melden",
+    "reason": "Was stimmt nicht?",
+    "message": "Genauer (freiwillig)",
+    "send": "Absenden",
+    "thanks": "Danke! Wir sehen uns das Buch an.",
+    "failed": "Das hat nicht geklappt. Bitte versuche es später noch einmal.",
+    "reasons": {
+      "inappropriate": "Nicht für Kinder geeignet",
+      "wrong_language": "Text oder Übersetzung falsch",
+      "broken": "Bild oder Ton kaputt",
+      "other": "Etwas anderes"
+    }
+  },
+  "adminBooks": {
+    "title": "Bücher",
+    "intro": "Meldungen prüfen und misslungene Bücher offline nehmen.",
+    "empty": "Noch keine Bücher veröffentlicht.",
+    "failed": "Das hat nicht geklappt. Bitte versuche es noch einmal.",
+    "dismiss": "Meldungen erledigt",
+    "withdraw": "Zurückziehen",
+    "withdrawFinal": "Wirklich zurückziehen",
+    "withdrawHint": "Das Buch verschwindet für alle, auch für Käufer. Wer es gekauft hat, hat Anspruch auf sein Geld oder ein Ersatzbuch."
   }
 }

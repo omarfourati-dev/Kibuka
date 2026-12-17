@@ -247,7 +247,8 @@
     "deleteAccount": "Supprimer le compte",
     "deleteWarning": "Ton compte, tous les profils d'enfants et la progression de lecture seront supprimés. Tu ne pourras plus utiliser les livres achetés ni un abonnement en cours ; l'abonnement sera résilié. Cette action est irréversible.",
     "deleteFinal": "Supprimer définitivement",
-    "deleteFailed": "Ton compte n'a pas été supprimé. Réessaie plus tard, s'il te plaît."
+    "deleteFailed": "Ton compte n'a pas été supprimé. Réessaie plus tard, s'il te plaît.",
+    "admin": "Administration"
   },
   "login": {
     "welcomeBack": "Ravis de vous revoir",
@@ -309,5 +310,29 @@
     "receiptEndOrdinary": "Ton abonnement prend fin à l’issue de la période payée – d’ici là, tu peux continuer à utiliser Kibuka. La date exacte figure dans l’e-mail.",
     "receiptEndExtraordinary": "Nous examinons ta résiliation sans préavis et te répondons rapidement par e-mail.",
     "print": "Imprimer ou enregistrer en PDF"
+  },
+  "report": {
+    "open": "Signaler un problème",
+    "reason": "Qu'est-ce qui ne va pas ?",
+    "message": "Détails (facultatif)",
+    "send": "Envoyer",
+    "thanks": "Merci ! Nous allons vérifier ce livre.",
+    "failed": "L'envoi a échoué. Réessaie plus tard, s'il te plaît.",
+    "reasons": {
+      "inappropriate": "Pas adapté aux enfants",
+      "wrong_language": "Texte ou traduction incorrects",
+      "broken": "Image ou son défectueux",
+      "other": "Autre chose"
+    }
+  },
+  "adminBooks": {
+    "title": "Livres",
+    "intro": "Vérifier les signalements et retirer les livres ratés.",
+    "empty": "Aucun livre publié pour l'instant.",
+    "failed": "L'action a échoué. Réessaie, s'il te plaît.",
+    "dismiss": "Signalements traités",
+    "withdraw": "Retirer",
+    "withdrawFinal": "Retirer vraiment",
+    "withdrawHint": "Le livre disparaît pour tout le monde, y compris les acheteurs. Les acheteurs ont droit à un remboursement ou à un livre de remplacement."
   }
 }

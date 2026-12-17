@@ -3,6 +3,7 @@ import { useParams, useHistory, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { IonContent, IonPage } from "@ionic/react";
 import { getAuthHeaders } from "@omarsapp/shared-stores";
+import { ReportBook } from "../components/book/ReportBook";
 import { BookPreview } from "../components/book/BookPreview";
 import { LanguagePicker } from "../components/reader/LanguagePicker";
 import { LegalFooter } from "../components/legal/LegalFooter";
@@ -482,6 +483,8 @@ export default function BookDetailPage() {
               <BookPreview pages={previewPages} language={selectedLanguage} />
             </section>
           )}
+
+          <ReportBook bookId={book.id} />
         </div>
         <LegalFooter />
       </IonContent>

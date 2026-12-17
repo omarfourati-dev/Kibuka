@@ -7,9 +7,17 @@ import {
   useRouteMatch,
   useLocation,
 } from "react-router-dom";
-import { BarChart2, Users, Smartphone, Code2, ToggleLeft } from "lucide-react";
+import {
+  BarChart2,
+  BookOpen,
+  Users,
+  Smartphone,
+  Code2,
+  ToggleLeft,
+} from "lucide-react";
 import { cn } from "../../utils/cn";
 
+const Books = lazy(() => import("./admin/Books"));
 const Analytics = lazy(() => import("./admin/Analytics"));
 const UsersPage = lazy(() => import("./admin/Users"));
 const MobileBuild = lazy(() => import("./admin/MobileBuild"));
@@ -17,6 +25,7 @@ const AICodeEditor = lazy(() => import("./admin/AICodeEditor"));
 const FeatureFlags = lazy(() => import("./admin/FeatureFlags"));
 
 const navItems = [
+  { to: "books", label: "Books", icon: BookOpen },
   { to: "analytics", label: "Analytics", icon: BarChart2 },
   { to: "users", label: "Users", icon: Users },
   { to: "mobile-build", label: "Mobile Build", icon: Smartphone },
@@ -61,8 +70,9 @@ export default function Admin() {
             <Route
               exact
               path={path}
-              render={() => <Redirect to={`${url}/analytics`} />}
+              render={() => <Redirect to={`${url}/books`} />}
             />
+            <Route path={`${path}/books`} component={Books} />
             <Route path={`${path}/analytics`} component={Analytics} />
             <Route path={`${path}/users`} component={UsersPage} />
             <Route path={`${path}/mobile-build`} component={MobileBuild} />
