@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import ColumnElement, or_, select, update
+from sqlalchemy import ColumnElement, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
@@ -23,7 +23,6 @@ from ..models import (
     ConversationModel,
     NotificationModel,
     ReadingProgressModel,
-    UserModel,
 )
 
 #: Ersatz für gelöschte Pflichtfelder
@@ -38,7 +37,6 @@ class SqlPersonalDataRepository(IPersonalDataRepository):
         self._session = session
 
     async def export(self, user_id: str) -> dict[str, list[dict[str, Any]]]:
-        email = select(UserModel.email).where(UserModel.id == user_id).scalar_subquery()
         conversations = await self._rows(
             ConversationModel,
             ConversationModel.user_id == user_id,
@@ -60,13 +58,10 @@ class SqlPersonalDataRepository(IPersonalDataRepository):
             "subscriptions": await self._rows(
                 BookSubscriptionModel, BookSubscriptionModel.user_id == user_id
             ),
-            # Kündigungen ohne gefundenes Abo haben keine Nutzer-ID, nur die Adresse
+            # Nie über die E-Mail suchen: Sie ist nicht bestätigt, und unter einer
+            # fremden Adresse käme man sonst an fremde Kündigungen
             "cancellations": await self._rows(
-                ContractCancellationModel,
-                or_(
-                    ContractCancellationModel.user_id == user_id,
-                    ContractCancellationModel.email == email,
-                ),
+                ContractCancellationModel, ContractCancellationModel.user_id == user_id
             ),
             "conversations": conversations,
             "agent_runs": runs,
