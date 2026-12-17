@@ -1,6 +1,6 @@
 # ADR-007: Text-KI per Config auf selbst gehostetes LLM (Ollama) umschaltbar
 
-**Status:** Accepted (Code), Server-Betrieb **noch nicht freigegeben**
+**Status:** Accepted. Umstellung in Produktion von Omar am 17.12.2026 entschieden (Workflow `deploy-docker.yml`)
 **Date:** 2026-12-15
 **Deciders:** Omar Fourati
 

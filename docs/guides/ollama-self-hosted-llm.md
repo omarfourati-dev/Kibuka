@@ -1,6 +1,6 @@
 # Selbst gehostetes LLM (Ollama) auf myvps — Betrieb und Messung
 
-Stand: 15.12.2026. Entscheidung und Architektur: `docs/architecture/decisions/ADR-007-self-hosted-text-llm.md`.
+Stand: 17.12.2026 (Messung vom 15.12.). Entscheidung und Architektur: `docs/architecture/decisions/ADR-007-self-hosted-text-llm.md`.
 
 ## Was läuft wo
 
@@ -11,9 +11,11 @@ Stand: 15.12.2026. Entscheidung und Architektur: `docs/architecture/decisions/AD
 | Grenzen                     | 7 GiB RAM (myvps hat **keinen Swap**), 4 von 6 vCPU, 1 Modell geladen, 1 Anfrage gleichzeitig, Warteschlange 4                                                      |
 | Leerlauf                    | Modell wird nach 5 min entladen (`OLLAMA_KEEP_ALIVE=5m`)                                                                                                            |
 | Modelle (geladen am 15.12.) | `gemma3:4b` 3,4 GB · `gemma4:e2b` 4,6 GB · `qwen3:4b` 2,5 GB · `qwen3.5:4b` 3,3 GB · `qwen3.5:9b` 6,6 GB · `qwen3:8b` 5,2 GB (zusammen ~26 GB Platte)               |
-| Monitoring                  | `server-monitoring`: Container im Alarm „Container läuft nicht“, `OllamaMemoryNearLimit` (> 95 % RAM-Limit, 10 min) — **lokal committet, noch nicht ausgerollt**    |
+| Monitoring                  | `server-monitoring`: Container im Alarm „Container läuft nicht“, `OllamaMemoryNearLimit` (> 95 % RAM-Limit, 10 min) — ausgerollt am 17.12.2026                      |
 
-Kibuka ist **nicht** umgeschaltet und läuft weiter komplett auf OpenAI.
+**Entscheidung vom 17.12.2026 (Omar):** Kibuka schreibt Geschichten und Übersetzungen mit `gemma4:e2b`, entgegen der
+Empfehlung unten. Wegen der gemessenen Sprachfehler erscheint kein Buch mehr ungelesen: Jedes neue Buch wartet unter
+`/app/admin/books` auf Freigabe. Warten drei, entstehen keine neuen.
 
 ## Messung (myvps, CPU, 4 vCPU, 15.12.2026)
 
@@ -79,7 +81,7 @@ Schätzung pro Buch mit Listenpreisen, gerundet (nicht aus der Abrechnung):
 Text macht weniger als 10 % der KI-Kosten pro Buch aus. Bei einem Buch pro Tag spart die
 Umstellung **rund 1 $ im Monat** und verschlechtert die Qualität deutlich.
 
-## Empfehlung
+## Empfehlung nach der Messung (15.12., durch die Entscheidung oben überholt)
 
 1. **Kibuka bleibt bei OpenAI** für Story und Übersetzungen. Die Umschaltung ist fertig und getestet, aber nicht aktivieren.
 2. Will man Textkosten trotzdem senken, ist `LLM_STORY_MODEL=gpt-4.1-mini` der sinnvollere Schritt
@@ -90,9 +92,9 @@ Umstellung **rund 1 $ im Monat** und verschlechtert die Qualität deutlich.
 4. Nicht benötigte Modelle löschen (`docker exec ollama ollama rm qwen3:4b qwen3.5:4b qwen3.5:9b`),
    wenn PromptToInvoice sein Modell gewählt hat. **Nur nach Omars OK.**
 
-## Falls Kibuka doch umgeschaltet wird
+## So ist Kibuka umgeschaltet
 
-In der Server-`.env` von Kibuka (nach OK):
+Der Workflow `deploy-docker.yml` schreibt bei jedem Deploy in die Server-`.env`:
 
 ```
 COMPOSE_FILE=docker-compose.yml:deploy/docker-compose.llm.yml
@@ -103,7 +105,7 @@ LLM_REASONING_EFFORT=none
 LLM_TIMEOUT_SECONDS=600
 ```
 
-Dann `docker compose up -d backend worker`. Zurück: `LLM_BASE_URL` leeren und neu starten.
+Zurück zu OpenAI: den Block im Workflow löschen und deployen. Von Hand in der Server-`.env` geändert, überschreibt es der nächste Deploy.
 Moderation, SAFE/UNSAFE-Urteil und Bilder laufen in jedem Fall weiter über OpenAI.
 Embeddings nicht umstellen (siehe ADR-007, Neuindizierung).
 

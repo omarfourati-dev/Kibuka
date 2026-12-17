@@ -64,6 +64,17 @@ jobs:
           OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }}
           GOOGLE_TTS_CREDENTIALS_JSON=${{ secrets.GOOGLE_TTS_CREDENTIALS_JSON }}
 
+          # Geschichten, Übersetzungen und Chat: eigenes LLM (Ollama, Stack
+          # shared-llm, Docker-Netz "llm"). Bilder, Moderation und das
+          # Sicherheitsurteil bleiben bei OpenAI (ADR-007).
+          # Zurück zu OpenAI: diesen Block löschen und deployen.
+          COMPOSE_FILE=docker-compose.yml:deploy/docker-compose.llm.yml
+          LLM_BASE_URL=http://ollama:11434/v1
+          LLM_STORY_MODEL=gemma4:e2b
+          LLM_CHAT_MODEL=gemma4:e2b
+          LLM_REASONING_EFFORT=none
+          LLM_TIMEOUT_SECONDS=600
+
           # Billing bleibt aus, bis STRIPE-Secrets gesetzt sind (sk_test_... fuer Testmodus)
           ENABLE_BILLING=${{ secrets.ENABLE_BILLING || 'false' }}
           STRIPE_SECRET_KEY=${{ secrets.STRIPE_SECRET_KEY }}

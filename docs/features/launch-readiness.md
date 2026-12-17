@@ -30,6 +30,8 @@ Rechtstexte auf `omarfourati.de` wurden **nicht** geprüft.
 - [x] Buch-Job: Nachholtermine um 8, 10 und 14 Uhr UTC, höchstens ein Buch pro Tag, Fehler stehen als `ERROR` im Log
 - [x] `GET /api/v1/health/daily-book` liefert 503, wenn das Tagesbuch älter als 30 Stunden ist
 - [x] Jeder kann ein Buch melden. Admins sehen Meldungen unter `/app/admin/books` und können Bücher zurückziehen
+- [x] Neue Bücher sind Entwürfe und erscheinen erst nach Freigabe durch einen Admin
+- [x] Monitoring: Website, Container und fehlendes Tagesbuch lösen Alarm aus (`server-monitoring`, live seit 17.12.)
 - [x] Startseite zeigt bei Serverfehlern eine Fehlermeldung mit „Nochmal versuchen“
 
 ## 2. Sofort prüfen (Omar)
@@ -51,11 +53,10 @@ Rechtstexte auf `omarfourati.de` wurden **nicht** geprüft.
 - [ ] Werbung: Das AdSense-Skript lädt weiterhin vor der Einwilligung, weil Googles Einwilligungsfenster selbst
       darin steckt. Zusätzlich im AdSense-Konto die Seite als Angebot für Kinder kennzeichnen. Ob Werbung hier
       überhaupt zulässig ist: R9. Sicherste Lösung: AdSense abschalten
-- [ ] Bücher: Entscheidung, ob ein Mensch jedes Buch vor der Veröffentlichung freigibt. Bilder werden nicht moderiert
+- [ ] Bücher: Das lokale LLM macht Sprachfehler. Arabisch, Französisch und Englisch muss jemand lesen, der die Sprache
+      sicher beherrscht. Fehler lassen sich nur verwerfen, nicht korrigieren. Ohne tägliche Freigabe gibt es kein Buch des Tages (R12)
 - [ ] Zurückgezogene Bücher verschwinden auch für Käufer: Geld von Hand erstatten. Bild- und Tondateien bleiben
       unter ihrer direkten Adresse abrufbar
-- [ ] Mit dem nächsten Deploy im Repo `server-monitoring` ergänzen: Kibuka-Container und
-      `https://kibuka.omarfourati.de/api/v1/health/daily-book`. Kibuka wird dort bisher gar nicht überwacht
 
 ## 4. Offen — Technik, sinnvoll
 
