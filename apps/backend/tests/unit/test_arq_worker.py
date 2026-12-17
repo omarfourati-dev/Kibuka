@@ -23,7 +23,7 @@ _arq_connections_stub = types.ModuleType("arq.connections")
 class _FakeCronJob:
     """Minimal stand-in for arq.cron return value."""
 
-    def __init__(self, coroutine, *, hour: int, minute: int, **kwargs) -> None:  # type: ignore[type-arg]
+    def __init__(self, coroutine, *, hour: set[int], minute: int, **kwargs) -> None:  # type: ignore[type-arg]
         self.coroutine = coroutine
         self.hour = hour
         self.minute = minute
@@ -131,11 +131,11 @@ class TestWorkerSettingsStructure:
         """generate_daily_book_job must be registered so ARQ knows about it."""
         assert generate_daily_book_job in WorkerSettings.functions
 
-    def test_worker_settings_has_cron_job_at_6am(self) -> None:
-        """Cron must fire at 06:00 UTC every day."""
+    def test_worker_settings_has_cron_job_at_6am_and_catch_up_runs(self) -> None:
+        """06:00 UTC every day; later runs only make up for a failed one."""
         assert len(WorkerSettings.cron_jobs) >= 1
         cron_job = WorkerSettings.cron_jobs[0]
-        assert cron_job.hour == 6
+        assert cron_job.hour == {6, 8, 10, 14}
         assert cron_job.minute == 0
 
     def test_worker_settings_cron_job_uses_generate_daily_book_job(self) -> None:
