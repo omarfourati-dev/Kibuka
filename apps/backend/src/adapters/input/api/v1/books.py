@@ -2,18 +2,23 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.adapters.input.api.dependencies import (
     get_current_user,
     get_optional_current_user,
     get_user_repository,
+)
+from src.adapters.input.api.rate_limit import rate_limit
+from src.adapters.output.persistence.repositories.book_report_repository import (
+    SqlBookReportRepository,
 )
 from src.adapters.output.persistence.repositories.book_repository import SqlBookRepository
 from src.adapters.output.persistence.repositories.book_subscription_repository import (
@@ -23,8 +28,10 @@ from src.adapters.output.persistence.repositories.reading_progress_repository im
     SqlReadingProgressRepository,
 )
 from src.core.domain.entities.book import Book, BookPage
+from src.core.domain.entities.book_report import BookReport, BookReportReason
 from src.core.domain.entities.child_profile import ReadingProgress
 from src.core.domain.value_objects.language import AgeRange, BookTheme, Language
+from src.core.ports.output.i_book_report_repository import IBookReportRepository
 from src.core.ports.output.i_book_repository import IBookRepository
 from src.core.ports.output.i_book_subscription_repository import IBookSubscriptionRepository
 from src.core.ports.output.i_reading_progress_repository import IReadingProgressRepository
@@ -34,6 +41,11 @@ from src.infrastructure.database import get_db
 __all__ = ["get_current_user", "get_optional_current_user", "router"]
 
 router = APIRouter(prefix="/books", tags=["books"])
+
+logger = logging.getLogger(__name__)
+
+# Auch ohne Konto möglich, darum gegen Massen-Meldungen gedrosselt
+report_rate_limit = rate_limit("book-report", 10, 3600)
 
 
 # ---------------------------------------------------------------------------
@@ -46,6 +58,12 @@ async def get_book_repository(
 ) -> IBookRepository:
     """Real SQL wiring; tests replace this via dependency override."""
     return SqlBookRepository(session=session)
+
+
+async def get_book_report_repository(
+    session: Annotated[AsyncSession, Depends(get_db)],
+) -> IBookReportRepository:
+    return SqlBookReportRepository(session=session)
 
 
 async def get_book_subscription_repository(
@@ -118,6 +136,11 @@ class PaginatedBooksResponse(BaseModel):
 class ProgressRequest(BaseModel):
     current_page: int
     child_profile_id: str | None = None
+
+
+class ReportRequest(BaseModel):
+    reason: BookReportReason
+    message: str | None = Field(default=None, max_length=1000)
 
 
 class ProgressResponse(BaseModel):
@@ -298,6 +321,32 @@ async def read_book(
 
     summary = _book_to_summary(book)
     return BookFullResponse(**summary.model_dump(), pages=pages)
+
+
+@router.post(
+    "/{book_id}/report",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(report_rate_limit)],
+)
+async def report_book(
+    book_id: str,
+    body: ReportRequest,
+    repo: Annotated[IBookRepository, Depends(get_book_repository)],
+    reports: Annotated[IBookReportRepository, Depends(get_book_report_repository)],
+) -> None:
+    """Problem mit einem Buch melden — ohne Konto, ohne Personenbezug."""
+    if await repo.get_by_id(book_id) is None:
+        raise HTTPException(status_code=404, detail="Book not found")
+    await reports.add(
+        BookReport(
+            id=str(uuid.uuid4()),
+            book_id=book_id,
+            reason=body.reason,
+            message=(body.message or "").strip() or None,
+            created_at=datetime.now(UTC),
+        )
+    )
+    logger.warning("Book %s reported: %s", book_id, body.reason.value)
 
 
 @router.put("/{book_id}/progress", response_model=ProgressResponse)

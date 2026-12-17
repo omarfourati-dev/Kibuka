@@ -31,6 +31,10 @@ class IBookRepository(ABC):
     async def set_daily_book(self, book_id: str) -> None: ...
 
     @abstractmethod
+    async def withdraw(self, book_id: str) -> bool:
+        """Buch zurückziehen (Soft Delete). False, wenn es nicht (mehr) existiert."""
+
+    @abstractmethod
     async def is_purchased_by_user(self, book_id: str, user_id: str) -> bool:
         """Gültiger Kauf vorhanden? Erstattete Käufe zählen nicht."""
 

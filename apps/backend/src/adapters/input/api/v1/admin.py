@@ -1,11 +1,18 @@
 from __future__ import annotations
 
-from typing import Any
+import logging
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from .....core.domain.value_objects.language import Language
+from .....core.ports.output.i_book_report_repository import IBookReportRepository
+from .....core.ports.output.i_book_repository import IBookRepository
 from .....infrastructure.config import settings
-from ..dependencies import require_admin
+from ..dependencies import get_current_user, require_admin
+from .books import get_book_report_repository, get_book_repository
+
+logger = logging.getLogger(__name__)
 
 # Every admin endpoint requires an authenticated, active admin account —
 # this router exposes user data, feature flags and a local code runner.
@@ -21,6 +28,61 @@ async def get_stats() -> Any:
 @router.get("/users")
 async def list_users(page: int = 1, page_size: int = 20) -> Any:
     return {"items": [], "total": 0}
+
+
+@router.get("/books")
+async def list_books(
+    repo: Annotated[IBookRepository, Depends(get_book_repository)],
+    reports: Annotated[IBookReportRepository, Depends(get_book_report_repository)],
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> Any:
+    """Veröffentlichte Bücher mit offenen Meldungen, neuestes zuerst."""
+    books, total = await repo.list_books(page=page, page_size=page_size)
+    open_reports = await reports.list_open([b.id for b in books])
+    return {
+        "items": [
+            {
+                "id": b.id,
+                "title": b.get_title(Language.DE) or b.id,
+                "published_at": b.published_at.isoformat(),
+                "is_daily_book": b.is_daily_book,
+                "reports": [
+                    {
+                        "id": r.id,
+                        "reason": r.reason.value,
+                        "message": r.message,
+                        "created_at": r.created_at.isoformat(),
+                    }
+                    for r in open_reports
+                    if r.book_id == b.id
+                ],
+            }
+            for b in books
+        ],
+        "total": total,
+    }
+
+
+@router.delete("/books/{book_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def withdraw_book(
+    book_id: str,
+    repo: Annotated[IBookRepository, Depends(get_book_repository)],
+    admin_id: Annotated[str, Depends(get_current_user)],
+) -> None:
+    """Buch zurückziehen: für alle unsichtbar, auch für Käufer."""
+    if not await repo.withdraw(book_id):
+        raise HTTPException(status_code=404, detail="Book not found")
+    logger.warning("Book %s withdrawn by admin %s", book_id, admin_id)
+
+
+@router.post("/books/{book_id}/reports/dismiss", status_code=status.HTTP_204_NO_CONTENT)
+async def dismiss_reports(
+    book_id: str,
+    reports: Annotated[IBookReportRepository, Depends(get_book_report_repository)],
+) -> None:
+    """Meldungen geprüft, Buch bleibt online."""
+    await reports.dismiss(book_id)
 
 
 @router.post("/mobile/build")

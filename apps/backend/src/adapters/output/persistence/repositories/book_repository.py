@@ -113,6 +113,15 @@ class SqlBookRepository(IBookRepository):
         )
         await self._session.flush()
 
+    async def withdraw(self, book_id: str) -> bool:
+        result = await self._session.execute(
+            update(BookModel)
+            .where(BookModel.id == book_id, BookModel.deleted_at.is_(None))
+            .values(deleted_at=datetime.now(UTC), is_daily_book=False)
+            .returning(BookModel.id)
+        )
+        return result.scalar_one_or_none() is not None
+
     async def is_purchased_by_user(self, book_id: str, user_id: str) -> bool:
         result = await self._session.execute(
             select(

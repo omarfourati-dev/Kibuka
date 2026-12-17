@@ -280,6 +280,19 @@ class BookModel(Base, SoftDeleteMixin):
     )
 
 
+class BookReportModel(Base):
+    __tablename__ = "book_reports"
+
+    id: Mapped[str] = mapped_column(sa.String(36), primary_key=True)
+    book_id: Mapped[str] = mapped_column(
+        sa.String(36), sa.ForeignKey("books.id"), nullable=False, index=True
+    )
+    reason: Mapped[str] = mapped_column(sa.String(20), nullable=False)
+    message: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), nullable=False)
+    resolved_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True), nullable=True)
+
+
 class BookTranslationModel(Base):
     __tablename__ = "book_translations"
 

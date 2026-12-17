@@ -4,7 +4,7 @@ This module defines:
 - ``startup`` / ``shutdown`` lifecycle hooks that wire all service dependencies.
 - ``WorkerSettings`` consumed by the ARQ CLI (``python -m arq src.workers.arq_worker.WorkerSettings``).
 
-The daily 06:00 UTC cron job calls ``generate_daily_book_job`` which is
+The daily 06:00 UTC cron job (plus catch-up runs) calls ``generate_daily_book_job`` which is
 implemented in the service layer and merely looked up from ``ctx``.
 """
 
@@ -120,7 +120,9 @@ class WorkerSettings:
     functions = [generate_daily_book_job]
 
     cron_jobs = [
-        cron(generate_daily_book_job, hour=6, minute=0),
+        # Nach 6 Uhr nur Nachholtermine: Gibt es das Buch des Tages schon,
+        # tut der Job nichts.
+        cron(generate_daily_book_job, hour={6, 8, 10, 14}, minute=0),
     ]
 
     redis_settings = RedisSettings(host=settings.redis_host, port=settings.redis_port)

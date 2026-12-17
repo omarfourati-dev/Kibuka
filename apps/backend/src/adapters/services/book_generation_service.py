@@ -138,6 +138,9 @@ class BookGenerationService:
     # Public API
     # ------------------------------------------------------------------
 
+    async def current_daily_book(self) -> Book | None:
+        return await self._repo.get_daily_book()
+
     async def generate_daily_book(self) -> Book:
         """Full pipeline: story → safety → translations → illustrations → audio → save."""
         theme = random.choice(list(BookTheme))  # noqa: S311
@@ -433,9 +436,15 @@ async def generate_daily_book_job(ctx: dict) -> None:  # type: ignore[type-arg]
     session = ctx["_db_session"]
     # Repositories only flush — the job owns the transaction boundary.
     try:
+        newest = await service.current_daily_book()
+        if newest is not None and newest.published_at.date() == datetime.now(UTC).date():
+            logger.info("Daily book already published today: %s", newest.id)
+            await session.rollback()
+            return
         book = await service.generate_daily_book()
         await session.commit()
     except BaseException:
+        logger.exception("Daily book failed — next scheduled run tries again")
         await session.rollback()
         raise
     logger.info("Daily book generated: %s", book.id)
