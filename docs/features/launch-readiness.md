@@ -1,6 +1,6 @@
 # Was fehlt bis zum Verkauf
 
-Stand: 16.12.2026. Grundlage ist eine Code-Durchsicht. Stripe-Dashboard, Server-`.env` und die
+Stand: 17.12.2026. Grundlage ist eine Code-Durchsicht. Stripe-Dashboard, Server-`.env` und die
 Rechtstexte auf `omarfourati.de` wurden **nicht** geprüft.
 
 **Sperre:** Kein Live-Verkauf, bevor die Ausländerbehörde die Selbstständigkeit erlaubt
@@ -19,6 +19,18 @@ Rechtstexte auf `omarfourati.de` wurden **nicht** geprüft.
 - [x] Hinweis „inkl. MwSt.“ und KI-Kennzeichnung auf der Buchseite
 - [x] Jahresersparnis korrekt: „Spare 45 %“ statt „Spare 2 Monate“
 - [x] E2E prüft den Verkaufsschalter und die Weiterleitung zum Login (vorher war der Test immer grün)
+- [x] Profil: „Meine Daten herunterladen“ und „Konto löschen“. Export und Löschung umfassen Kinderprofile,
+      Lesestand, Chats, Agenten-Läufe, Benachrichtigungen und Protokolle. Käufe und Kündigungen bleiben als Beleg
+- [x] Registrierung nur mit Bestätigung „mindestens 18“ (auch im Backend, sonst 422) und Link zum Datenschutz
+- [x] Schriften liegen im eigenen Bundle, kein Abruf mehr bei Google
+- [x] Anzeigen sind als „für Kinder“ und „unter Einwilligungsalter“ gekennzeichnet
+- [x] Pflichtlinks auch auf Login und im Reader. Die Vorlagen-Seite `/landing` ist entfernt, `/app` nur noch für Admins
+- [x] AI-Chat, RAG und Agents nur noch für Admins
+- [x] Kündigungsmail nennt deutsche Zeit
+- [x] Buch-Job: Nachholtermine um 8, 10 und 14 Uhr UTC, höchstens ein Buch pro Tag, Fehler stehen als `ERROR` im Log
+- [x] `GET /api/v1/health/daily-book` liefert 503, wenn das Tagesbuch älter als 30 Stunden ist
+- [x] Jeder kann ein Buch melden. Admins sehen Meldungen unter `/app/admin/books` und können Bücher zurückziehen
+- [x] Startseite zeigt bei Serverfehlern eine Fehlermeldung mit „Nochmal versuchen“
 
 ## 2. Sofort prüfen (Omar)
 
@@ -36,22 +48,21 @@ Rechtstexte auf `omarfourati.de` wurden **nicht** geprüft.
       `invoice_creation` für Einzelkäufe
 - [ ] Steuer: `automatic_tax` — erst nach Entscheidung R7
 - [ ] SMTP in Produktion sicherstellen. Ohne SMTP geht keine Kündigungs- oder Vertragsbestätigung raus
-- [ ] Kündigungsmail zeigt UTC statt deutscher Zeit
-- [ ] Pflichtlinks (Footer) fehlen auf Reader, Login, Landing und `/app`
-- [ ] Werbung: AdSense-Skript lädt vor der Einwilligung, Kennzeichnung für Kinderangebote fehlt
-- [ ] Google Fonts selbst hosten (Abruf überträgt die IP an Google)
-- [ ] Datenexport enthält nur Stammdaten. Löschung lässt Kinderprofile, Lesefortschritt, Chats und Refresh-Tokens stehen
-- [ ] Registrierung: Link zur Datenschutzerklärung, Bestätigung der Volljährigkeit
-- [ ] AI-Chat und Agents sind für alle Nutzer offen und nicht moderiert (Kostenrisiko, Jugendschutz):
-      `ENABLE_AI`, `ENABLE_AGENTS`, `ENABLE_RAG` in Produktion aus oder nur für Admins
-- [ ] Bücher: Freigabe durch einen Menschen, Melde-Funktion, Buch zurückziehen, Bilder moderieren
+- [ ] Werbung: Das AdSense-Skript lädt weiterhin vor der Einwilligung, weil Googles Einwilligungsfenster selbst
+      darin steckt. Zusätzlich im AdSense-Konto die Seite als Angebot für Kinder kennzeichnen. Ob Werbung hier
+      überhaupt zulässig ist: R9. Sicherste Lösung: AdSense abschalten
+- [ ] Bücher: Entscheidung, ob ein Mensch jedes Buch vor der Veröffentlichung freigibt. Bilder werden nicht moderiert
+- [ ] Zurückgezogene Bücher verschwinden auch für Käufer: Geld von Hand erstatten. Bild- und Tondateien bleiben
+      unter ihrer direkten Adresse abrufbar
+- [ ] Mit dem nächsten Deploy im Repo `server-monitoring` ergänzen: Kibuka-Container und
+      `https://kibuka.omarfourati.de/api/v1/health/daily-book`. Kibuka wird dort bisher gar nicht überwacht
 
 ## 4. Offen — Technik, sinnvoll
 
-- [ ] Täglicher Buch-Job: Wiederholung bei Fehlern, Alarm bei fehlendem Tagesbuch, Sentry im Worker, `/health` prüft DB und Redis
-- [ ] Startseite zeigt bei Serverfehlern einen leeren Katalog statt einer Fehlermeldung
+- [ ] Sentry im Worker, `/health` prüft DB und Redis
+- [ ] Der Verwaltungsbereich enthält noch Platzhalter der Vorlage (Analytics, Users, Feature Flags)
 - [ ] Preise an einer Stelle pflegen (Frontend, Config und DB-Default 1,99 sind getrennt)
-- [ ] Playwright in WebKit stabil machen: Seiten laden vereinzelt nicht fertig (Timeout bei `page.goto`, Ursache offen,
+- [ ] Playwright in WebKit stabil machen: Seiten laden vereinzelt nicht fertig, am 17.12. auch in Chromium (Timeout bei `page.goto`, Ursache offen,
       nicht die externen Abrufe). Danach Playwright in die CI. Es fehlen E2E-Tests für Registrierung und einen echten Stripe-Test-Checkout.
       Der RTL-Test im Reader (`reading-flow.spec.ts:157`) überspringt sich selbst
 - [ ] Willkommensmail-Vorlage; `billing.md`, `auth.md`, `observability.md` aktualisieren

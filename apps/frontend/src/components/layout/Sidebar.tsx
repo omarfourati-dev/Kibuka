@@ -1,18 +1,11 @@
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import {
-  LayoutDashboard,
-  MessageSquare,
-  FolderOpen,
-  Settings,
-  Bot,
-} from "lucide-react";
+import { LayoutDashboard, FolderOpen, Settings, BookOpen } from "lucide-react";
 import { cn } from "../../utils/cn";
 
 const navItems = [
   { to: "/app/dashboard", icon: LayoutDashboard, labelKey: "nav.dashboard" },
-  { to: "/app/ai", icon: MessageSquare, labelKey: "nav.ai_chat" },
-  { to: "/app/agents", icon: Bot, labelKey: "nav.agents" },
+  { to: "/app/admin/books", icon: BookOpen, labelKey: "adminBooks.title" },
   { to: "/app/spaces", icon: FolderOpen, labelKey: "nav.spaces" },
   { to: "/app/settings", icon: Settings, labelKey: "nav.settings" },
 ];
@@ -23,9 +16,12 @@ export function Sidebar() {
   return (
     <aside className="flex flex-col h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-700">
       <div className="p-4 border-b border-slate-200 dark:border-slate-700">
-        <span className="font-bold text-lg text-slate-900 dark:text-white">
-          MyApp
-        </span>
+        <Link
+          to="/"
+          className="font-bold text-lg text-slate-900 dark:text-white"
+        >
+          Kibuka
+        </Link>
       </div>
       <nav className="flex-1 p-3 space-y-1">
         {navItems.map(({ to, icon: Icon, labelKey }) => (
