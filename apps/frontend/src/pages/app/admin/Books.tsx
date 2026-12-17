@@ -53,7 +53,7 @@ export default function Books() {
   });
 
   return (
-    <div className="p-6 max-w-4xl mx-auto text-slate-900 dark:text-white">
+    <div className="p-4 sm:p-6 max-w-4xl mx-auto text-slate-900 dark:text-white">
       <h1 className="text-2xl font-bold mb-1">{t("adminBooks.title")}</h1>
       <p className="text-sm text-slate-600 dark:text-slate-300 mb-6">
         {t("adminBooks.intro")}

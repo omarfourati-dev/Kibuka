@@ -45,13 +45,13 @@ export default function Admin() {
   return (
     <div className="flex flex-col h-full">
       {/* Secondary nav */}
-      <nav className="flex items-center gap-1 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-6 py-0 flex-shrink-0">
+      <nav className="flex items-center gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 sm:px-6 py-0 flex-shrink-0">
         {navItems.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={`${url}/${to}`}
             className={cn(
-              "flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors",
+              "flex items-center gap-2 whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors",
               pathname.startsWith(`${url}/${to}`)
                 ? "border-blue-600 text-blue-600 dark:text-blue-400 dark:border-blue-400"
                 : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100",

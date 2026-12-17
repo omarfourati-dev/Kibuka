@@ -53,14 +53,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-950">
-      <div style={{ width: sidebarWidth }} className="flex-shrink-0 relative">
+      <div
+        style={{ width: sidebarWidth }}
+        className="hidden md:block flex-shrink-0 relative"
+      >
         <Sidebar />
         <div
           className={`absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-blue-400 transition-colors ${isResizing ? "bg-blue-500" : ""}`}
           onMouseDown={startResize}
         />
       </div>
-      <main className="flex-1 overflow-auto">{children}</main>
+      <main className="flex-1 min-w-0 overflow-auto">{children}</main>
     </div>
   );
 }
