@@ -38,10 +38,29 @@ const BOOKS = {
   ],
 };
 
-function mockApi(list: () => Response) {
-  vi.mocked(fetch).mockImplementation((_url, init) =>
+const DRAFT = {
+  id: "neu",
+  created_at: "2026-12-18T06:00:00Z",
+  cover_image_url: null,
+  titles: { de: "Die Maus", fr: "La souris" },
+  pages: [
+    {
+      page_number: 1,
+      illustration_url: null,
+      texts: { de: "Die Maus lacht.", fr: "La souris rit." },
+      audio: { de: "https://example.com/de.mp3" },
+    },
+  ],
+};
+
+function mockApi(list: () => Response, drafts: unknown[] = []) {
+  vi.mocked(fetch).mockImplementation((url, init) =>
     Promise.resolve(
-      init?.method === "GET" ? list() : new Response(null, { status: 204 }),
+      init?.method !== "GET"
+        ? new Response(null, { status: 204 })
+        : String(url).includes("/drafts")
+          ? Response.json({ items: drafts })
+          : list(),
     ),
   );
 }
@@ -102,6 +121,47 @@ describe("Admin – Bücher", () => {
     await waitFor(() =>
       expect(writes()).toEqual(["POST /api/v1/admin/books/b1/reports/dismiss"]),
     );
+  });
+
+  it("lets the admin read a waiting book in every language", async () => {
+    mockApi(() => Response.json(BOOKS), [DRAFT]);
+    renderBooks();
+    expect(
+      await screen.findByRole("heading", { name: "Wartet auf deine Freigabe" }),
+    ).toBeInTheDocument();
+    const draft = within(await row("Die Maus"));
+    expect(draft.getByText("Die Maus lacht.")).toBeInTheDocument();
+    const french = draft.getByText("La souris rit.");
+    expect(french.closest("[lang]")).toHaveAttribute("lang", "fr");
+  });
+
+  it("publishes a waiting book", async () => {
+    mockApi(() => Response.json(BOOKS), [DRAFT]);
+    renderBooks();
+    const draft = within(await row("Die Maus"));
+    fireEvent.click(draft.getByRole("button", { name: "Freigeben" }));
+    await waitFor(() =>
+      expect(writes()).toEqual(["POST /api/v1/admin/books/neu/approve"]),
+    );
+  });
+
+  it("discards a waiting book only after a second confirmation", async () => {
+    mockApi(() => Response.json(BOOKS), [DRAFT]);
+    renderBooks();
+    const draft = within(await row("Die Maus"));
+    fireEvent.click(draft.getByRole("button", { name: "Verwerfen" }));
+    expect(writes()).toEqual([]);
+    fireEvent.click(draft.getByRole("button", { name: "Wirklich verwerfen" }));
+    await waitFor(() =>
+      expect(writes()).toEqual(["DELETE /api/v1/admin/books/neu"]),
+    );
+  });
+
+  it("shows no review section when nothing waits", async () => {
+    mockApi(() => Response.json(BOOKS));
+    renderBooks();
+    await row("Der Löwe");
+    expect(screen.queryByText("Wartet auf deine Freigabe")).toBeNull();
   });
 
   it("shows an error and an empty state", async () => {

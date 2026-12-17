@@ -95,7 +95,8 @@ def mock_book_repository():
     # save returns the same book passed to it
     repo.save = AsyncMock(side_effect=lambda book: book)
     repo.set_daily_book = AsyncMock(return_value=None)
-    repo.get_daily_book = AsyncMock(return_value=None)
+    repo.latest_created_at = AsyncMock(return_value=None)
+    repo.list_drafts = AsyncMock(return_value=[])
     return repo
 
 
@@ -158,10 +159,13 @@ class TestGenerateDailyBook:
         assert Language.EN in languages_present
 
     @pytest.mark.asyncio
-    async def test_generate_daily_book_sets_book_as_daily(self, service, mock_book_repository):
+    async def test_generated_book_waits_for_human_review(self, service, mock_book_repository):
+        """Kein KI-Buch erscheint ungelesen — Buch des Tages wird es erst mit der Freigabe."""
         book = await service.generate_daily_book()
 
-        mock_book_repository.set_daily_book.assert_called_once_with(book.id)
+        assert book.needs_review is True
+        assert book.is_daily_book is False
+        mock_book_repository.set_daily_book.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_generate_daily_book_uses_injected_price(

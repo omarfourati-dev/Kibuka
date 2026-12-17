@@ -16,6 +16,7 @@ from src.adapters.input.api.rate_limit import get_rate_limit_store
 from src.adapters.input.api.v1.admin import router as admin_router
 from src.adapters.input.api.v1.books import router as books_router
 from src.adapters.output.persistence import models as m
+from src.adapters.output.persistence.repositories.book_repository import SqlBookRepository
 from src.core.domain.entities.user import User, UserRole, UserStatus
 from src.infrastructure.database import get_db
 
@@ -102,6 +103,7 @@ async def client(users: _Users) -> AsyncIterator[TestClient]:
     app.dependency_overrides[get_user_repository] = lambda: users
     app.dependency_overrides[get_current_user] = lambda: "admin-1"
     app.dependency_overrides[get_rate_limit_store] = lambda: store
+    app.state.maker = maker
     yield TestClient(app)
     await engine.dispose()
 
@@ -160,3 +162,102 @@ def test_only_admins_see_and_withdraw_books(client: TestClient, users: _Users) -
     assert client.get("/api/v1/admin/books").status_code == 403
     assert client.delete("/api/v1/admin/books/b1").status_code == 403
     assert client.post("/api/v1/admin/books/b1/reports/dismiss").status_code == 403
+
+
+# --- Freigabe: Ein KI-Buch erscheint erst, wenn ein Mensch es gelesen hat -------
+
+
+async def _add_draft(client: TestClient, book_id: str = "neu") -> None:
+    async with client.app.state.maker() as session:  # type: ignore[attr-defined]
+        created = datetime(2026, 12, 18, 6, tzinfo=UTC)
+        session.add(
+            m.BookModel(
+                id=book_id,
+                theme="animals",
+                age_range="3-5",
+                needs_review=True,
+                is_daily_book=False,
+                published_at=created,
+                page_count=1,
+                price_single=2.99,
+                created_at=created,
+                translations=[
+                    m.BookTranslationModel(id=f"{book_id}-{lang}", language=lang, title=f"T {lang}")
+                    for lang in ("de", "ar")
+                ],
+                pages=[
+                    m.BookPageModel(
+                        id=f"{book_id}-p1",
+                        page_number=1,
+                        illustration_url="https://example.com/1.webp",
+                        contents=[
+                            m.PageContentModel(
+                                id=f"{book_id}-c-{lang}",
+                                language=lang,
+                                text=f"Text {lang}",
+                                audio_url=f"https://example.com/{lang}.mp3",
+                                word_timestamps=[],
+                            )
+                            for lang in ("de", "ar")
+                        ],
+                    )
+                ],
+            )
+        )
+        await session.commit()
+
+
+async def test_draft_is_invisible_to_the_public(client: TestClient) -> None:
+    await _add_draft(client)
+    assert client.get("/api/v1/books/neu").status_code == 404
+    assert client.get("/api/v1/books/daily").json()["id"] == "b1"
+    assert "neu" not in client.get("/api/v1/books").text
+    assert _report(client, "neu") == 404
+    assert "neu" not in _admin_books(client)
+
+
+async def test_admin_can_read_the_whole_draft(client: TestClient) -> None:
+    await _add_draft(client)
+    (draft,) = client.get("/api/v1/admin/books/drafts").json()["items"]
+    assert draft["id"] == "neu"
+    assert draft["titles"] == {"de": "T de", "ar": "T ar"}
+    (page,) = draft["pages"]
+    assert page["texts"] == {"de": "Text de", "ar": "Text ar"}
+    assert page["audio"]["ar"] == "https://example.com/ar.mp3"
+    assert page["illustration_url"] == "https://example.com/1.webp"
+
+
+async def test_approved_draft_becomes_the_daily_book(client: TestClient) -> None:
+    await _add_draft(client)
+    assert client.post("/api/v1/admin/books/neu/approve").status_code == 204
+    daily = client.get("/api/v1/books/daily").json()
+    assert daily["id"] == "neu"
+    # Erscheint mit der Freigabe, nicht mit der Erzeugung
+    assert daily["published_at"][:10] == datetime.now(UTC).date().isoformat()
+    assert _admin_books(client)["b1"]["is_daily_book"] is False
+    assert client.get("/api/v1/admin/books/drafts").json()["items"] == []
+    # Zweiter Klick: nichts mehr freizugeben
+    assert client.post("/api/v1/admin/books/neu/approve").status_code == 404
+
+
+async def test_rejected_draft_is_never_published(client: TestClient) -> None:
+    await _add_draft(client)
+    assert client.delete("/api/v1/admin/books/neu").status_code == 204
+    assert client.get("/api/v1/admin/books/drafts").json()["items"] == []
+    assert client.post("/api/v1/admin/books/neu/approve").status_code == 404
+    assert client.get("/api/v1/books/daily").json()["id"] == "b1"
+
+
+async def test_only_admins_review_drafts(client: TestClient, users: _Users) -> None:
+    await _add_draft(client)
+    users.role = UserRole.MEMBER
+    assert client.get("/api/v1/admin/books/drafts").status_code == 403
+    assert client.post("/api/v1/admin/books/neu/approve").status_code == 403
+
+
+async def test_latest_created_book_includes_drafts(client: TestClient) -> None:
+    await _add_draft(client)
+    async with client.app.state.maker() as session:  # type: ignore[attr-defined]
+        latest = await SqlBookRepository(session).latest_created_at()
+    assert latest is not None
+    assert latest.date() == datetime(2026, 12, 18, tzinfo=UTC).date()
