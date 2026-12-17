@@ -109,6 +109,17 @@ describe("BookDetailPage", () => {
     vi.unstubAllGlobals();
   });
 
+  it("lets readers report a problem with the book", async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve(mockBook),
+    } as Response);
+    renderBookDetailPage();
+    expect(
+      await screen.findByRole("button", { name: "Problem melden" }),
+    ).toBeInTheDocument();
+  });
+
   it("shows loading state", () => {
     vi.mocked(fetch).mockReturnValue(new Promise(() => {}));
     renderBookDetailPage();

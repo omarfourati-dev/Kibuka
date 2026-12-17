@@ -73,6 +73,23 @@ describe("ProfilePage", () => {
     expect(screen.getByText("LoginPage")).toBeInTheDocument();
   });
 
+  it("leads admins, and only them, to the book administration", () => {
+    useAuthStore.setState(SIGNED_IN);
+    const { unmount } = renderProfile();
+    expect(screen.queryByRole("link", { name: "Verwaltung" })).toBeNull();
+    unmount();
+
+    useAuthStore.setState({
+      ...SIGNED_IN,
+      user: { ...SIGNED_IN.user, role: "admin" },
+    });
+    renderProfile();
+    expect(screen.getByRole("link", { name: "Verwaltung" })).toHaveAttribute(
+      "href",
+      "/app/admin/books",
+    );
+  });
+
   it("lets signed-in parents export and delete their data", () => {
     useAuthStore.setState(SIGNED_IN);
     renderProfile();
