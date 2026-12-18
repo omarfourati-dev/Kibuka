@@ -48,7 +48,10 @@ def _openai_client(verdict: str = "SAFE", flagged: bool = False) -> MagicMock:
 
 
 def _service(
-    text_client: MagicMock, openai_client: MagicMock, reasoning_effort: str = ""
+    text_client: MagicMock,
+    openai_client: MagicMock,
+    reasoning_effort: str = "",
+    **extra: str,
 ) -> BookGenerationService:
     tts = AsyncMock()
     tts.synthesize = AsyncMock(
@@ -65,8 +68,9 @@ def _service(
         openai_client=openai_client,
         text_client=text_client,
         story_model="qwen3:8b",
-        safety_model="gpt-4.1-mini",
+        safety_model="gpt-6-luna",
         reasoning_effort=reasoning_effort,
+        **extra,  # type: ignore[arg-type]
         book_repository=repo,
         tts_service=tts,
         image_service=images,
@@ -96,7 +100,7 @@ class TestRouting:
         # Story-Gate + Übersetzungs-Gate
         assert openai.moderations.create.await_count == 2
         openai.chat.completions.create.assert_awaited_once()
-        assert openai.chat.completions.create.call_args.kwargs["model"] == "gpt-4.1-mini"
+        assert openai.chat.completions.create.call_args.kwargs["model"] == "gpt-6-luna"
 
     @pytest.mark.asyncio
     async def test_unsafe_openai_verdict_blocks_local_story(self) -> None:
@@ -219,15 +223,40 @@ class TestReasoningEffort:
             assert call.kwargs["reasoning_effort"] == "none"
 
     @pytest.mark.asyncio
-    async def test_safety_verdict_on_openai_never_gets_reasoning_effort(self) -> None:
-        """gpt-4.1-mini lehnt den Parameter ab — er darf nur an den Text-Client."""
+    async def test_safety_verdict_does_not_think_away_its_token_budget(self) -> None:
+        """gpt-6-luna denkt sonst mittelstark nach: Die 16 Token wären verbraucht,
+        die Antwort leer, jedes Buch UNSAFE. Live geprüft am 18.12.2026: nur
+        max_completion_tokens + reasoning_effort=none liefert SAFE/UNSAFE."""
         text = _text_client([json.dumps(_STORY)])
         openai = _openai_client()
-        svc = _service(text, openai, reasoning_effort="none")
 
-        await svc.generate_daily_book()
+        await _service(text, openai).generate_daily_book()
+
+        kwargs = openai.chat.completions.create.call_args.kwargs
+        assert kwargs["reasoning_effort"] == "none"
+        assert kwargs["max_completion_tokens"] == 16
+        assert "max_tokens" not in kwargs
+
+    @pytest.mark.asyncio
+    async def test_safety_reasoning_effort_can_be_left_out(self) -> None:
+        """Für Nicht-Denk-Modelle (SAFETY_REASONING_EFFORT leer)."""
+        text = _text_client([json.dumps(_STORY)])
+        openai = _openai_client()
+
+        await _service(text, openai, safety_reasoning_effort="").generate_daily_book()
 
         assert "reasoning_effort" not in openai.chat.completions.create.call_args.kwargs
+
+    @pytest.mark.asyncio
+    async def test_text_client_keeps_max_tokens(self) -> None:
+        """Ollama und gpt-4.1 kennen max_tokens — nur das Urteil wechselt."""
+        text = _text_client([json.dumps(_STORY)])
+
+        await _service(text, _openai_client()).generate_daily_book()
+
+        for call in text.chat.completions.create.call_args_list:
+            assert "max_tokens" in call.kwargs
+            assert "max_completion_tokens" not in call.kwargs
 
     @pytest.mark.asyncio
     async def test_no_reasoning_effort_by_default(self) -> None:

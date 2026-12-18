@@ -44,7 +44,10 @@ class TestLlmSettings:
         assert _settings(image_model="next-model").image_model == "next-model"
 
     def test_safety_verdict_model_stays_an_openai_model(self) -> None:
-        assert _settings(llm_base_url=_OLLAMA_URL).safety_model == "gpt-4.1-mini"
+        s = _settings(llm_base_url=_OLLAMA_URL)
+        # gpt-4.1-mini schaltet OpenAI am 14.01.2027 ab
+        assert s.safety_model == "gpt-6-luna"
+        assert s.safety_reasoning_effort == "none"
 
     def test_reasoning_effort_is_off_by_default(self) -> None:
         """OpenAI-Nicht-Reasoning-Modelle (gpt-4.1) lehnen den Parameter ab."""
