@@ -89,6 +89,7 @@ async def startup(ctx: dict) -> None:  # type: ignore[type-arg]
         text_client=text_client,
         story_model=settings.llm_story_model,
         safety_model=settings.safety_model,
+        safety_reasoning_effort=settings.safety_reasoning_effort,
         reasoning_effort=settings.llm_reasoning_effort,
     )
 

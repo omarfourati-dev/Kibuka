@@ -42,8 +42,9 @@ Rechtstexte auf `omarfourati.de` wurden **nicht** geprüft.
 - [ ] **Seit 23.10.2026 kein neues Buch.** Ursache laut Worker-Log vom 17.12.: OpenAI hat `gpt-image-1` abgeschaltet.
       Behoben mit `gpt-image-2.6-flare` (austauschbar per `IMAGE_MODEL`). Erledigt, sobald live ein neues Buch
       entsteht. Ohne neue Bücher ist das Abo nicht verkaufbar (siehe R12)
-- [ ] **Bis 14.01.2027:** OpenAI schaltet `gpt-4.1` und `gpt-4.1-mini` ab. `gpt-4.1-mini` fällt das Sicherheitsurteil
-      (`SAFETY_MODEL`), danach entstünde wieder kein Buch. OpenAI nennt `gpt-6-luna` als Ersatz
+- [x] **Sicherheitsurteil vor dem 14.01.2027 umgestellt:** `gpt-6-luna` statt `gpt-4.1-mini` (18.12.2026, live mit einem
+      harmlosen und einem brutalen Probetext geprüft). Noch offen: Die OpenAI-Standards für Geschichten (`gpt-4.1`) und
+      den Admin-Chat (`gpt-4.1-mini`) fallen am 14.01.2027 weg. Das betrifft nur eine Rückkehr von Ollama zu OpenAI
 
 ## 3. Offen — Technik, vor dem Verkauf nötig
 

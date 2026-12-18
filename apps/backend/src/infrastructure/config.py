@@ -96,7 +96,10 @@ class Settings(BaseSettings):
     #: CPU-Inferenz ohne GPU braucht für eine Geschichte Minuten, nicht Sekunden.
     llm_timeout_seconds: float = 120.0
     #: Zweites, unabhängiges Urteil "kindgerecht?" — immer ein OpenAI-Modell.
-    safety_model: str = "gpt-4.1-mini"
+    #: gpt-4.1-mini schaltet OpenAI am 14.01.2027 ab. Live geprüft am 18.12.2026.
+    safety_model: str = "gpt-6-luna"
+    #: Denk-Modelle sonst ohne Antwort (Token gehen ans Nachdenken). Leer = nicht senden.
+    safety_reasoning_effort: str = "none"
     #: Illustrationen und Cover — immer OpenAI. OpenAI schaltet Modelle ab
     #: (gpt-image-1 am 23.10.2026): https://developers.openai.com/api/docs/deprecations
     image_model: str = "gpt-image-2.6-flare"

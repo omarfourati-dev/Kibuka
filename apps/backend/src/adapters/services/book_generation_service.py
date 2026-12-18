@@ -73,8 +73,13 @@ _LANGUAGE_NAMES: dict[Language, str] = {
 #: Default model for story generation and translations (overridable, e.g. a
 #: local Ollama model via settings.llm_story_model).
 _MODEL = "gpt-4.1"
-#: Cheaper OpenAI model for the short SAFE/UNSAFE verdict — always OpenAI.
-_SAFETY_MODEL = "gpt-4.1-mini"
+#: Cheap OpenAI model for the short SAFE/UNSAFE verdict — always OpenAI.
+#: gpt-4.1-mini is retired on 2027-01-14 (developers.openai.com/api/docs/deprecations).
+_SAFETY_MODEL = "gpt-6-luna"
+#: gpt-6-luna reasons ("medium") by default and would spend the 16-token budget
+#: on thinking — empty answer, every book UNSAFE. Empty = parameter not sent.
+_SAFETY_REASONING_EFFORT = "none"
+_SAFETY_MAX_TOKENS = 16
 
 #: Plausible page count for a picture book; anything outside is a broken answer.
 _MIN_PAGES = 3
@@ -120,6 +125,7 @@ class BookGenerationService:
         story_model: str = _MODEL,
         safety_model: str = _SAFETY_MODEL,
         reasoning_effort: str = "",
+        safety_reasoning_effort: str = _SAFETY_REASONING_EFFORT,
     ) -> None:
         """
         Args:
@@ -131,8 +137,9 @@ class BookGenerationService:
         self._text = text_client if text_client is not None else openai_client
         self._story_model = story_model
         self._safety_model = safety_model
-        #: Only for the text client — OpenAI non-reasoning models reject it.
+        #: Only for the text client (local thinking models).
         self._reasoning_effort = reasoning_effort
+        self._safety_reasoning_effort = safety_reasoning_effort
         self._repo = book_repository
         self._tts = tts_service
         self._images = image_service
@@ -374,9 +381,17 @@ class BookGenerationService:
             return False
 
         prompt = SAFETY_CHECK_PROMPT.format(text=text)
-        verdict = await self._chat(
-            prompt, client=self._openai, model=self._safety_model, max_tokens=16
+        options: dict[str, Any] = {}
+        if self._safety_reasoning_effort:
+            options["reasoning_effort"] = self._safety_reasoning_effort
+        # Reasoning models reject max_tokens; max_completion_tokens works for all.
+        response = await self._openai.chat.completions.create(
+            model=self._safety_model,
+            max_completion_tokens=_SAFETY_MAX_TOKENS,
+            messages=[{"role": "user", "content": prompt}],
+            **options,
         )
+        verdict = response.choices[0].message.content or ""
         return verdict.strip().upper() == "SAFE"
 
     async def _is_flagged(self, texts: list[str]) -> bool:

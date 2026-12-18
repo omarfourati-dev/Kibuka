@@ -30,7 +30,7 @@ werden.
    RAG-Antworten, Agents, Embeddings.
 3. **Was bei OpenAI bleibt (fest):**
    - Moderation (`omni-moderation-latest`) als harte Schranke,
-   - das SAFE/UNSAFE-Urteil (`SAFETY_MODEL`, Standard `gpt-4.1-mini`) —
+   - das SAFE/UNSAFE-Urteil (`SAFETY_MODEL`, Standard seit 18.12.2026 `gpt-6-luna` mit `SAFETY_REASONING_EFFORT=none`) —
      bewusst ein _anderes_ Modell als der Generator, damit Kindersicherheit
      nie allein an einem kleinen Modell hängt,
    - Bilder (`IMAGE_MODEL`, seit 17.12.2026 `gpt-image-2.6-flare`) — ohne GPU lokal viel zu langsam,
@@ -43,16 +43,17 @@ werden.
 
 ### Konfiguration
 
-| Variable                   | Standard                 | Bedeutung                                                          |
-| -------------------------- | ------------------------ | ------------------------------------------------------------------ |
-| `LLM_BASE_URL`             | leer (OpenAI)            | z. B. `http://ollama:11434/v1`                                     |
-| `LLM_API_KEY`              | leer                     | nur für lokale Endpunkte; der OpenAI-Key wird nie an sie gesendet  |
-| `LLM_STORY_MODEL`          | `gpt-4.1`                | Story + Übersetzungen                                              |
-| `LLM_CHAT_MODEL`           | `gpt-4.1-mini`           | Chat, RAG, Agents (alt: `DEFAULT_CHAT_MODEL`, wird weiter gelesen) |
-| `LLM_EMBEDDING_MODEL`      | `text-embedding-3-small` | alt: `EMBEDDING_MODEL`, wird weiter gelesen                        |
-| `LLM_EMBEDDING_DIMENSIONS` | `1536`                   | muss zur pgvector-Spalte passen                                    |
-| `LLM_TIMEOUT_SECONDS`      | `120`                    | lokal ohne GPU: `600`                                              |
-| `SAFETY_MODEL`             | `gpt-4.1-mini`           | immer OpenAI                                                       |
+| Variable                   | Standard                        | Bedeutung                                                          |
+| -------------------------- | ------------------------------- | ------------------------------------------------------------------ |
+| `LLM_BASE_URL`             | leer (OpenAI)                   | z. B. `http://ollama:11434/v1`                                     |
+| `LLM_API_KEY`              | leer                            | nur für lokale Endpunkte; der OpenAI-Key wird nie an sie gesendet  |
+| `LLM_STORY_MODEL`          | `gpt-4.1`                       | Story + Übersetzungen                                              |
+| `LLM_CHAT_MODEL`           | `gpt-4.1-mini` (bis 14.01.2027) | Chat, RAG, Agents (alt: `DEFAULT_CHAT_MODEL`, wird weiter gelesen) |
+| `LLM_EMBEDDING_MODEL`      | `text-embedding-3-small`        | alt: `EMBEDDING_MODEL`, wird weiter gelesen                        |
+| `LLM_EMBEDDING_DIMENSIONS` | `1536`                          | muss zur pgvector-Spalte passen                                    |
+| `LLM_TIMEOUT_SECONDS`      | `120`                           | lokal ohne GPU: `600`                                              |
+| `SAFETY_MODEL`             | `gpt-6-luna`                    | immer OpenAI                                                       |
+| `SAFETY_REASONING_EFFORT`  | `none`                          | sonst denkt das Modell und antwortet leer (jedes Buch UNSAFE)      |
 
 Im lokalen Modus erlaubt `/api/v1/ai/chat` nur `LLM_CHAT_MODEL` (kein
 bezahlter Umweg über OpenAI-Modelle) und bucht 0 USD Kosten.
